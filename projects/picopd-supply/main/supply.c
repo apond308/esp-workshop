@@ -26,6 +26,8 @@ static struct {
     uint32_t mv, ma;
     bool out_pending;
     bool out_on;
+    bool epr_pending;
+    bool epr_on;
 } s_cmd;  // guarded by s_lock
 
 const char *supply_trip_name(trip_t t)
@@ -56,7 +58,8 @@ esp_err_t supply_set(int idx, uint32_t mv, uint32_t limit_ma)
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     const pdo_t *p = &s_pub.pdos[idx - 1];
-    bool ok = p->kind != PDO_NONE && (p->kind == PDO_FIXED || (mv >= p->min_mv && mv <= p->max_mv));
+    bool ok = p->kind != PDO_NONE && (p->kind == PDO_FIXED || (mv >= p->min_mv && mv <= p->max_mv)) &&
+              (idx <= SUPPLY_FIRST_EPR_PDO - 1 || s_pub.epr_allowed);  // EPR (28 V+) only when unlocked
     if (ok) {
         s_cmd.set_pending = true;
         s_cmd.idx = idx;
@@ -65,6 +68,15 @@ esp_err_t supply_set(int idx, uint32_t mv, uint32_t limit_ma)
     }
     xSemaphoreGive(s_lock);
     return ok ? ESP_OK : ESP_ERR_INVALID_ARG;
+}
+
+esp_err_t supply_allow_epr(bool on)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_cmd.epr_pending = true;
+    s_cmd.epr_on = on;
+    xSemaphoreGive(s_lock);
+    return ESP_OK;
 }
 
 esp_err_t supply_output(bool on)
@@ -80,6 +92,9 @@ static supply_mode_t pick_mode(const supply_state_t *w)
 {
     bool fixed = false, pps = false, avs = false;
     for (int i = 0; i < AP_MAX_PDO; i++) {
+        if (i >= SUPPLY_FIRST_EPR_PDO - 1 && !w->epr_allowed) {
+            break;  // locked EPR profiles don't count
+        }
         fixed |= w->pdos[i].kind == PDO_FIXED;
         pps |= w->pdos[i].kind == PDO_PPS;
         avs |= w->pdos[i].kind == PDO_AVS;
@@ -134,6 +149,7 @@ static void reload_pdos(supply_state_t *w)
         return;
     }
     ap_read_u8(AP_REG_OPMODE, &w->opmode);
+    ap_read_u8(AP_REG_PDCONFIG, &w->pdconfig);  // bit 0 EPR_MODE_EN, bit 1 PPS_AVS_EN (power-on 0x03)
     w->mode = pick_mode(w);
     ESP_LOGI(TAG, "charger: mode %s, %d PDO(s), opmode 0x%02x", supply_mode_name(w->mode), w->npdo, w->opmode);
     for (int i = 0; i < AP_MAX_PDO; i++) {
@@ -257,9 +273,21 @@ static void supply_task(void *arg)
         // Commands from the web page.
         xSemaphoreTake(s_lock, portMAX_DELAY);
         typeof(s_cmd) cmd = s_cmd;
-        s_cmd.set_pending = s_cmd.out_pending = false;
+        s_cmd.set_pending = s_cmd.out_pending = s_cmd.epr_pending = false;
         xSemaphoreGive(s_lock);
 
+        if (cmd.epr_pending && cmd.epr_on != w.epr_allowed) {
+            w.epr_allowed = cmd.epr_on;
+            ESP_LOGI(TAG, "28 V (EPR) profiles %s", w.epr_allowed ? "unlocked" : "locked");
+            if (!w.epr_allowed && w.sel_index >= SUPPLY_FIRST_EPR_PDO) {
+                // Locking while an EPR profile is selected: drop to 5 V with the output off.
+                output_off(&w, TRIP_NONE);
+                w.sel_index = w.pdos[0].kind == PDO_FIXED ? 1 : 0;
+                w.set_mv = w.sel_index ? w.pdos[0].max_mv : 5000;
+                send_request(&w);
+            }
+            w.mode = pick_mode(&w);
+        }
         if (cmd.set_pending && w.chip_ok) {
             const pdo_t *p = &w.pdos[cmd.idx - 1];
             if (w.output_on && p->kind == PDO_FIXED && cmd.idx != w.sel_index) {

@@ -32,7 +32,7 @@ OLED would be 0x3C). Harmless so far; find out what it is before adding another 
 With only the SuperMini plugged in, its 5 V back-feeds the PicoPD through pin 36 and the buck converter's body diode
 and partly powers it (enough for the AP33772S to answer on I2C, with no charger). That's how bench flashing works.
 
-## Firmware layout (v0.1.3)
+## Firmware layout (v0.1.4)
 - `main/ap33772s.c`: register driver (datasheet DS46176 Rev. 6-2 + CentyLab AP33772S-Cpp).
 - `main/supply.c`: the only I2C owner. 20 ms control loop: STATUS (read-clear) for new PDOs and chip faults,
   V/I every loop, temperature / VREQ every 240 ms, firmware OCP (limit exceeded 3 samples ≈ 60 ms), 80 °C trip,
@@ -57,17 +57,23 @@ and partly powers it (enough for the AP33772S to answer on I2C, with no charger)
   port: 0.32 V off → 5.04 V on → off again. v0.1.1 also re-evaluates the mode when OPMODE changes (PC port reads
   `legacy`, OPMODE 0x81).
 - 2026-12-03, v0.1.2 on Andrew's 140 W fixed-only charger (no load, nothing soldered to VBUS yet): PDOs 5/9/15 V
-  at 3 A and 20 V at 4.5 A (no EPR/28 V: PDCONFIG EPR_MODE is left off). Set + ON holds at 5.2 / 8.9 / 15.2 /
+  at 3 A and 20 V at 4.5 A (no EPR/28 V offered, see the 28 V note). Set + ON holds at 5.2 / 8.9 / 15.2 /
   20.4 V, no trips. Switching between fixed steps turns the output off by design (Andrew found that confusing, so
   the page now explains it and the button says "tap to turn on at 9 V").
 - **Current offset:** CURRENT reads 120 mA (5 LSB) with nothing connected, at 5 V and 20 V in, output on or off, so
   it's a fixed offset, not self-draw. v0.1.2 learns the zero while the output is off and subtracts it
   (`ma_raw`, `zero_ma` in /api/status). Still to check: linearity with a known load.
 - Next: solder the output side (fuse, XT30, TVS), meter-check polarity and voltage at the XT30, then a known load
-  (current reading, firmware trip, chip OCPTHR trip). Optionally enable EPR for the charger's 28 V.
+  (current reading, firmware trip, chip OCPTHR trip). Try 28 V with a 240 W EPR cable.
 - rp2040-sleep built and flashed 2026-12-03.
 
 ## Project-specific notes
+- **28 V (EPR):** the chip's PDCONFIG power-on value is 0x03 (EPR_MODE_EN and PPS_AVS_EN on), read back as 3 on
+  2026-12-03, so the chip already tries EPR by itself. The 140 W charger still offered no EPR PDOs, most likely
+  because the cable isn't a 240 W EPR one (UNVERIFIED). v0.1.4 adds a firmware lock instead of touching PDCONFIG:
+  `POST /api/epr?on=0|1`, off at every boot; while locked, PDO8-13 are refused and hidden on the page, and locking
+  while on an EPR profile turns the output off and returns to 5 V. Still unknown: whether the chip sends the EPR
+  keep-alive itself (watch for a drop back to 5 V after a minute on 28 V).
 - **AP33772S has its own OCP** (the plan said unconfirmed): OCPTHR (0x19), 50 mA/LSB, trips at 110 % of it
   after 30 ms debounce and latches FAULT (output off) until a new request. Firmware sets OCPTHR = limit / 1.1 on
   every request, alongside its own trip.

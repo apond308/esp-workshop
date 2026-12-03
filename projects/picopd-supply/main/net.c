@@ -99,10 +99,10 @@ static esp_err_t h_status(httpd_req_t *req)
                      "{\"chip_ok\":%s,\"output\":%s,\"mode\":\"%s\",\"trip\":\"%s\",\"mv\":%" PRIu32
                      ",\"ma\":%" PRIu32 ",\"temp_c\":%d,\"vreq_mv\":%" PRIu32 ",\"ireq_ma\":%" PRIu32
                      ",\"sel\":%d,\"set_mv\":%" PRIu32 ",\"limit_ma\":%" PRIu32 ",\"i2c_errors\":%" PRIu32
-                     ",\"ma_raw\":%" PRIu32 ",\"zero_ma\":%" PRIu32 ",\"opmode\":%d,\"version\":\"%s\",\"uptime_s\":%" PRIu64 ",\"pdos\":[",
+                     ",\"ma_raw\":%" PRIu32 ",\"zero_ma\":%" PRIu32 ",\"opmode\":%d,\"pdconfig\":%d,\"epr_allowed\":%s,\"version\":\"%s\",\"uptime_s\":%" PRIu64 ",\"pdos\":[",
                      s.chip_ok ? "true" : "false", s.output_on ? "true" : "false", supply_mode_name(s.mode),
                      supply_trip_name(s.trip), s.mv, s.ma, s.temp_c, s.vreq_mv, s.ireq_ma, s.sel_index, s.set_mv,
-                     s.limit_ma, s.i2c_errors, s.ma_raw, s.zero_ma, s.opmode, esp_app_get_description()->version,
+                     s.limit_ma, s.i2c_errors, s.ma_raw, s.zero_ma, s.opmode, s.pdconfig, s.epr_allowed ? "true" : "false", esp_app_get_description()->version,
                      (uint64_t)(esp_timer_get_time() / 1000000));
     bool first = true;
     for (int i = 0; i < AP_MAX_PDO && n < (int)sizeof(buf) - 100; i++) {
@@ -140,11 +140,22 @@ static esp_err_t h_output(httpd_req_t *req)
     return send_json(req, "{\"ok\":true}");
 }
 
+static esp_err_t h_epr(httpd_req_t *req)
+{
+    int on = query_int(req, "on", -1);
+    if (on != 0 && on != 1) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "use ?on=0 or ?on=1");
+        return ESP_FAIL;
+    }
+    supply_allow_epr(on == 1);
+    return send_json(req, "{\"ok\":true}");
+}
+
 static esp_err_t h_set(httpd_req_t *req)
 {
     int pdo = query_int(req, "pdo", 0), mv = query_int(req, "mv", 0), ma = query_int(req, "ma", 0);
     if (supply_set(pdo, mv, ma) != ESP_OK) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad pdo / mv / ma for this charger");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Not available: check the voltage, the current limit, or unlock 28 V first");
         return ESP_FAIL;
     }
     return send_json(req, "{\"ok\":true}");
@@ -209,6 +220,7 @@ static void start_http(void)
         {.uri = "/api/status", .method = HTTP_GET, .handler = h_status},
         {.uri = "/api/output", .method = HTTP_POST, .handler = h_output},
         {.uri = "/api/set", .method = HTTP_POST, .handler = h_set},
+        {.uri = "/api/epr", .method = HTTP_POST, .handler = h_epr},
         {.uri = "/api/ota", .method = HTTP_POST, .handler = h_ota},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {

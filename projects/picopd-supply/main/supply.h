@@ -36,6 +36,8 @@ typedef struct {
     int temp_c;
     uint32_t vreq_mv, ireq_ma;
     uint8_t opmode;
+    uint8_t pdconfig;     // chip's PDCONFIG register (bit 0 = EPR enabled in the chip)
+    bool epr_allowed;     // firmware lock for EPR (28 V+) profiles; off at every boot
     uint32_t i2c_errors;
 } supply_state_t;
 
@@ -49,6 +51,11 @@ void supply_get(supply_state_t *out);
 // Commands are queued and applied by the control task. Return ESP_ERR_INVALID_ARG on bad values.
 esp_err_t supply_set(int pdo_index, uint32_t mv, uint32_t limit_ma);
 esp_err_t supply_output(bool on);
+// Unlocks/locks the EPR profiles (PDO8-13: 28 V and up). Locking while one is selected switches the output off
+// and goes back to 5 V.
+esp_err_t supply_allow_epr(bool on);
+
+#define SUPPLY_FIRST_EPR_PDO 8
 
 const char *supply_trip_name(trip_t t);
 const char *supply_mode_name(supply_mode_t m);

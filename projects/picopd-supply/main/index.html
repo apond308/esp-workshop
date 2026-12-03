@@ -42,6 +42,14 @@
   #apply.ok { background:var(--on); border-color:var(--on); color:#fff; }
   #apply.err { background:var(--bad); border-color:var(--bad); color:#fff; }
 
+  .switch { width:52px; height:30px; padding:0; border-radius:99px; background:var(--line); border:none; position:relative; flex:none; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%;
+                   background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.3); transition: left .18s ease; }
+  .switch.on { background:var(--acc); }
+  .switch.on::after { left:25px; }
+  .switch.busy { opacity:.6; }
+  #eprrow { border-top:1px solid var(--line); padding-top:10px; }
+  #eprinfo { display:block; color:var(--mut); font-size:.82rem; }
   label { display:grid; gap:4px; color:var(--mut); font-size:.9rem; }
   input { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); width:100%; }
   input:disabled { opacity:.6; }
@@ -77,6 +85,10 @@
     </div>
     <button id="apply">Apply</button>
     <div class="muted" id="hint"></div>
+    <div class="row" id="eprrow">
+      <div><strong>28 V mode</strong><span id="eprinfo"></span></div>
+      <button class="switch" id="epr" aria-label="28 V mode"></button>
+    </div>
   </div>
   <div class="muted" id="foot"></div>
 </main>
@@ -84,7 +96,7 @@
 <script>
 let st = null, chosen = 0, editing = false, pdoKey = '';
 let powerWant = null, powerTimer = null;   // pending ON/OFF request, until the board confirms
-let applyTimer = null;
+let applyTimer = null, eprBusy = false;
 const $ = id => document.getElementById(id);
 const fmtV = mv => (mv / 1000).toFixed(2), fmtA = ma => (ma / 1000).toFixed(2);
 const volts = mv => (mv / 1000).toFixed(mv % 1000 ? 1 : 0);
@@ -118,12 +130,22 @@ function renderPower() {
   p.textContent = st.output ? `ON at ${volts(st.set_mv)} V · tap to turn off` : `OFF · tap to turn on at ${volts(st.set_mv)} V`;
 }
 
+const visiblePdos = () => st.pdos.filter(q => q.index < 8 || st.epr_allowed);
+function renderEpr() {
+  const sw = $('epr'), hasEpr = st.pdos.some(q => q.index >= 8);
+  sw.classList.toggle('on', st.epr_allowed); sw.classList.toggle('busy', eprBusy);
+  $('eprinfo').textContent = !st.epr_allowed ? 'Off: 28 V profiles hidden and blocked. Turns off again at every power-up.' :
+    hasEpr ? 'On: 28 V profiles are in the list above.' :
+    (st.pdconfig & 1) ? 'On, but the charger isn’t offering 28 V. That needs a 240 W (EPR) USB-C cable and an EPR charger.' :
+    'On, but EPR is disabled inside the power chip.';
+}
 function renderPdos() {
   const box = $('pdos');
-  const key = st.pdos.map(q => q.index + q.kind + q.max_mv).join();
+  const list = visiblePdos();
+  const key = list.map(q => q.index + q.kind + q.max_mv).join();
   if (key !== pdoKey) {               // rebuild only when the charger's list changes, so taps never hit a stale button
     pdoKey = key; box.innerHTML = '';
-    for (const q of st.pdos) {
+    for (const q of list) {
       const b = document.createElement('button');
       b.textContent = pdoLabel(q); b.dataset.index = q.index;
       b.onclick = () => { buzz(); chosen = q.index; editing = false; render(); };
@@ -146,8 +168,8 @@ function render() {
   renderPower();
   const trip = $('trip'); trip.style.display = st.trip === 'none' ? 'none' : 'block';
   trip.textContent = 'Tripped: ' + st.trip + '. Turn the output back on to retry.';
-  if (!chosen) chosen = st.sel;
-  renderPdos();
+  if (!chosen || !visiblePdos().some(q => q.index === chosen)) chosen = st.sel;
+  renderPdos(); renderEpr();
   const cur = st.pdos.find(q => q.index === chosen);
   if (cur && !editing) {
     $('setv').value = (cur.index === st.sel ? st.set_mv : (cur.kind === 'fixed' ? cur.max_mv : cur.min_mv)) / 1000;
@@ -202,6 +224,13 @@ $('apply').onclick = async () => {
   a.className = err ? 'err' : 'ok'; a.textContent = err ? err : '✓ Applied';
   if (!err && wasOn && fixedChange) toast('Output switched off for the voltage change. Tap the big button to turn it on.');
   applyTimer = setTimeout(() => { applyTimer = null; render(); }, err ? 3000 : 1300);
+};
+$('epr').onclick = async () => {
+  if (!st || eprBusy) return;
+  buzz(); eprBusy = true; const want = !st.epr_allowed; renderEpr();
+  const err = await post('/api/epr?on=' + (want ? 1 : 0));
+  setTimeout(() => { eprBusy = false; render(); }, 400);
+  toast(err || (want ? '28 V mode on' : '28 V mode off'), !!err);
 };
 for (const id of ['setv', 'seta']) $(id).addEventListener('input', () => { editing = true; render(); });
 poll();
