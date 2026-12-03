@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PicoPD supply</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f4; --card:#fff; --fg:#1d1d1b; --mut:#6b6b66; --on:#1f8f4e; --off:#8a8a85; --bad:#c43c2f; --line:#e2e2dc; --acc:#2a5bd7; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1f1f1d; --fg:#ececea; --mut:#9a9a94; --line:#333330; --acc:#6d93f2; } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font:16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:440px; margin:0 auto; padding:16px; display:grid; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .big { font-variant-numeric:tabular-nums; font-size:2.6rem; font-weight:600; letter-spacing:-.02em; }
+  .meters { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; }
+  .meters small { color:var(--mut); }
+  .badge { font-size:.8rem; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--mut); }
+  #trip { background:var(--bad); color:#fff; border-radius:8px; padding:8px 10px; display:none; }
+
+  /* Buttons: visible press, no double-tap zoom delay */
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--fg);
+           padding:10px 12px; cursor:pointer; touch-action:manipulation; user-select:none;
+           transition: transform .08s ease, filter .08s ease, background-color .25s ease, border-color .2s ease, box-shadow .2s ease; }
+  button:active:not(:disabled) { transform:scale(.95); filter:brightness(.85); }
+  button:disabled { cursor:default; }
+  button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+
+  #power { width:100%; font-size:1.15rem; font-weight:600; padding:18px; color:#fff; border:none; background:var(--off);
+           box-shadow:0 2px 0 rgba(0,0,0,.18); }
+  #power.on { background:var(--on); }
+  #power.busy { animation:pulse .9s ease-in-out infinite; }
+  @keyframes pulse { 50% { filter:brightness(1.25); } }
+
+  .pdos { display:flex; flex-wrap:wrap; gap:6px; }
+  .pdos button { min-width:64px; position:relative; }
+  .pdos button.sel { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+  .pdos button.live::after { content:""; position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--on); }
+
+  #apply { font-weight:600; }
+  #apply.pending { border-color:var(--acc); color:var(--acc); }
+  #apply.ok { background:var(--on); border-color:var(--on); color:#fff; }
+  #apply.err { background:var(--bad); border-color:var(--bad); color:#fff; }
+
+  label { display:grid; gap:4px; color:var(--mut); font-size:.9rem; }
+  input { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); width:100%; }
+  input:disabled { opacity:.6; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .muted { color:var(--mut); font-size:.85rem; }
+
+  #toast { position:fixed; left:50%; bottom:20px; transform:translate(-50%, 20px); opacity:0; pointer-events:none;
+           background:var(--fg); color:var(--bg); padding:10px 14px; border-radius:10px; font-size:.95rem;
+           transition: opacity .2s ease, transform .2s ease; max-width:90vw; }
+  #toast.show { opacity:1; transform:translate(-50%, 0); }
+  #toast.bad { background:var(--bad); color:#fff; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><strong>PicoPD supply</strong><span class="badge" id="mode">…</span></div>
+  <div id="trip"></div>
+  <div class="card">
+    <div class="meters">
+      <div><small>Volts</small><div class="big" id="v">–</div></div>
+      <div><small>Amps</small><div class="big" id="a">–</div></div>
+      <div><small>Watts</small><div id="w">–</div></div>
+      <div><small>Board</small><div id="t">–</div></div>
+    </div>
+  </div>
+  <button id="power">…</button>
+  <div class="card" style="display:grid; gap:10px">
+    <div class="muted">Charger profiles <span style="opacity:.8">(● = live now)</span></div>
+    <div class="pdos" id="pdos"></div>
+    <div class="grid2">
+      <label>Voltage (V)<input id="setv" type="number" step="0.1" inputmode="decimal"></label>
+      <label>Current limit (A)<input id="seta" type="number" step="0.05" min="0.1" max="5" inputmode="decimal"></label>
+    </div>
+    <button id="apply">Apply</button>
+    <div class="muted" id="hint"></div>
+  </div>
+  <div class="muted" id="foot"></div>
+</main>
+<div id="toast"></div>
+<script>
+let st = null, chosen = 0, editing = false, pdoKey = '';
+let powerWant = null, powerTimer = null;   // pending ON/OFF request, until the board confirms
+let applyTimer = null;
+const $ = id => document.getElementById(id);
+const fmtV = mv => (mv / 1000).toFixed(2), fmtA = ma => (ma / 1000).toFixed(2);
+const volts = mv => (mv / 1000).toFixed(mv % 1000 ? 1 : 0);
+const buzz = () => navigator.vibrate && navigator.vibrate(12);
+
+function pdoLabel(p) {
+  return p.kind === 'fixed' ? `${volts(p.max_mv)} V` :
+    `${p.kind.toUpperCase()} ${(p.min_mv/1000).toFixed(1)}–${(p.max_mv/1000).toFixed(1)} V`;
+}
+function toast(msg, bad) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.className = '', bad ? 4000 : 1800);
+}
+async function post(url) {
+  try {
+    const r = await fetch(url, { method: 'POST' });
+    return r.ok ? null : (await r.text()) || ('HTTP ' + r.status);
+  } catch (e) { return 'No connection to the supply'; }
+}
+
+function renderPower() {
+  const p = $('power'); if (!st) return;
+  if (powerWant !== null) {
+    p.classList.add('busy'); p.disabled = true;
+    p.classList.toggle('on', powerWant);
+    p.textContent = powerWant ? 'Turning on…' : 'Turning off…';
+    return;
+  }
+  p.classList.remove('busy'); p.disabled = false;
+  p.classList.toggle('on', st.output);
+  p.textContent = st.output ? `ON at ${volts(st.set_mv)} V · tap to turn off` : `OFF · tap to turn on at ${volts(st.set_mv)} V`;
+}
+
+function renderPdos() {
+  const box = $('pdos');
+  const key = st.pdos.map(q => q.index + q.kind + q.max_mv).join();
+  if (key !== pdoKey) {               // rebuild only when the charger's list changes, so taps never hit a stale button
+    pdoKey = key; box.innerHTML = '';
+    for (const q of st.pdos) {
+      const b = document.createElement('button');
+      b.textContent = pdoLabel(q); b.dataset.index = q.index;
+      b.onclick = () => { buzz(); chosen = q.index; editing = false; render(); };
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const i = +b.dataset.index;
+    b.classList.toggle('sel', i === chosen);
+    b.classList.toggle('live', i === st.sel);
+  }
+}
+
+function render() {
+  if (!st) return;
+  $('mode').textContent = st.chip_ok ? ({pps:'PPS: adjustable', avs:'AVS', fixed:'Fixed steps', legacy:'5 V only (no PD)', none:'No charger'})[st.mode] : 'Power chip not answering';
+  $('v').textContent = fmtV(st.mv); $('a').textContent = fmtA(st.ma);
+  $('w').textContent = (st.mv * st.ma / 1e6).toFixed(1) + ' W';
+  $('t').textContent = st.temp_c + ' °C';
+  renderPower();
+  const trip = $('trip'); trip.style.display = st.trip === 'none' ? 'none' : 'block';
+  trip.textContent = 'Tripped: ' + st.trip + '. Turn the output back on to retry.';
+  if (!chosen) chosen = st.sel;
+  renderPdos();
+  const cur = st.pdos.find(q => q.index === chosen);
+  if (cur && !editing) {
+    $('setv').value = (cur.index === st.sel ? st.set_mv : (cur.kind === 'fixed' ? cur.max_mv : cur.min_mv)) / 1000;
+    $('setv').disabled = cur.kind === 'fixed';
+    $('seta').value = st.limit_ma / 1000;
+  }
+  const a = $('apply');
+  if (!applyTimer) {
+    a.className = ''; a.disabled = false;
+    a.textContent = cur && (cur.index !== st.sel || editing) ? `Apply ${cur.kind === 'fixed' ? volts(cur.max_mv) + ' V' : 'changes'}` : 'Apply';
+  }
+  $('hint').textContent = !cur ? '' : (cur.kind === 'pps' ? 'The charger enforces this current limit.' :
+    'This charger has no current limit at this setting: the firmware cuts the output above it.') +
+    (cur.kind === 'fixed' ? ' Changing to a different fixed voltage switches the output off first, so a device ' +
+     'never gets a surprise voltage. Tap the big button to turn it back on.' : '');
+  $('foot').textContent = `v${st.version} · up ${st.uptime_s} s · I2C errors ${st.i2c_errors}`;
+}
+
+async function poll() {
+  try {
+    st = await (await fetch('/api/status')).json();
+    if (powerWant !== null && st.output === powerWant) {   // the board confirmed the switch
+      clearTimeout(powerTimer); toast(powerWant ? `Output ON at ${volts(st.set_mv)} V` : 'Output OFF'); powerWant = null;
+    }
+    render();
+  } catch (e) { $('mode').textContent = 'offline'; }
+  setTimeout(poll, 300);
+}
+
+$('power').onclick = async () => {
+  if (!st || powerWant !== null) return;
+  buzz();
+  powerWant = !st.output; renderPower();
+  const err = await post('/api/output?on=' + (powerWant ? 1 : 0));
+  if (err) { powerWant = null; renderPower(); toast(err, true); return; }
+  powerTimer = setTimeout(() => {
+    const want = powerWant; powerWant = null; render();
+    toast(want ? 'Output did not turn on. Is a charger connected?' : 'No confirmation from the supply', true);
+  }, 3000);
+};
+
+$('apply').onclick = async () => {
+  const a = $('apply'); if (applyTimer) return;
+  buzz();
+  const mv = Math.round(parseFloat($('setv').value) * 1000), ma = Math.round(parseFloat($('seta').value) * 1000);
+  a.className = 'pending'; a.disabled = true; a.textContent = 'Applying…';
+  applyTimer = 1;
+  const wasOn = st && st.output, pick = st && st.pdos.find(q => q.index === chosen);
+  const fixedChange = pick && pick.kind === 'fixed' && chosen !== st.sel;
+  const err = await post(`/api/set?pdo=${chosen}&mv=${mv}&ma=${ma}`);
+  editing = false;
+  a.className = err ? 'err' : 'ok'; a.textContent = err ? err : '✓ Applied';
+  if (!err && wasOn && fixedChange) toast('Output switched off for the voltage change. Tap the big button to turn it on.');
+  applyTimer = setTimeout(() => { applyTimer = null; render(); }, err ? 3000 : 1300);
+};
+for (const id of ['setv', 'seta']) $(id).addEventListener('input', () => { editing = true; render(); });
+poll();
+</script>
+</body>
+</html>
