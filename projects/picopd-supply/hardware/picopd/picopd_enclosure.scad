@@ -41,8 +41,10 @@ sm_t   = 1.00;    // [MEASURE] PCB thickness
 sm_under = 3.30;  // [MEASURE] tallest part on its component side (its USB-C)
 sm_over  = 5.00;  // how far its antenna end sticks out past the PicoPD
 tape_t   = 1.00;  // foam tape between the boards
-led_from_ant = 10.0; // [MEASURE] RGB LED centre, distance from antenna end
-led_dy       = 3.0;  // [MEASURE] RGB LED centre, offset from SM centre line (+ = toward light-pipe side)
+led_from_ant = 8.2;  // LED centre, distance from antenna end (v4.2: from Andrew's board photo; was a 10.0 guess)
+led_dy       = 5.2;  // LED centre, distance from SM centre line toward its wire/LED edge (v4.2: from photo)
+pipe_side    = -1;   // v4.2: once the stack is flipped into the base the LED is on the -Y side (same side as the
+                     // 4 board wires), so the light pipe now exits the -Y wall. v4.1 and earlier had it on +Y, the wrong side.
 
 // ---------------- XT30 female (XT30U-F) ----------------
 xt_w   = 10.20;   // [MEASURE] face width (lies horizontal)
@@ -128,7 +130,7 @@ module base() {
                 translate([0,0,pd_z+pd_t-0.2]) cylinder(d1=pd_hole_d-0.25, d2=0.8, h=0.4);
             }
             // Super Mini corner pads (2x2) each with an L-shaped locating lip outside the corner
-            // v4.1: no pad at the inner corner on the side away from the light pipe (sx=-1, sy=-1). The 4
+            // v4.1: no pad at the inner corner on the -Y side (sx=-1, sy=-1). The 4
             // board-to-board wires run along that side of the Super Mini and Andrew had to snip it off.
             for (sx=[-1,1], sy=[-1,1]) if (!(sx<0 && sy<0)) {
                 cx = (sx<0) ? sm_x0 : sm_x1;      // corner of the Super Mini outline
@@ -139,7 +141,7 @@ module base() {
                 translate([cx + (sx>0?-2.6:-0.4), cy + (sy>0?0.4:-1.2), Z0-0.01]) cube([3.0, 0.8, sm_under+1.0]);
             }
             // light-pipe rib: holds the filament in an open-top channel
-            translate([led_x-1.7, led_y_world()-1.5, Z0-0.01]) cube([3.4, Wi/2-led_y_world()+1.5+0.01, 1.30]);
+            pipe_mirror() translate([led_x-1.7, led_y_world()-1.5, Z0-0.01]) cube([3.4, Wi/2-led_y_world()+1.5+0.01, 1.30]);
             // XT30 cradle (floor block + cheeks)
             translate([xt_x0, -(xt_w/2+0.15+1.2), Z0-0.01])
                 cube([xt_in+0.01, xt_w+0.3+2.4, xt_zc - xt_h/2 - 0.15 + 0.01]);
@@ -161,10 +163,10 @@ module base() {
         translate([xt_x0-0.01, 0, Z0+xt_zc]) rotate([0,90,0])
             linear_extrude(L) offset(r=0.6) square([xt_h+0.3-1.2, xt_w+0.3-1.2], center=true);
         // light pipe: open channel in the rib + hole through side wall and lip
-        translate([led_x, led_y_world()-1.0, fil_z]) rotate([-90,0,0]) cylinder(d=fil_d+0.15, h=W);
-        translate([led_x-(fil_d+0.15)/2, led_y_world()-1.0, fil_z]) cube([fil_d+0.15, Wi/2-led_y_world()+1, 3]);
+        pipe_mirror() translate([led_x, led_y_world()-1.0, fil_z]) rotate([-90,0,0]) cylinder(d=fil_d+0.15, h=W);
+        pipe_mirror() translate([led_x-(fil_d+0.15)/2, led_y_world()-1.0, fil_z]) cube([fil_d+0.15, Wi/2-led_y_world()+1, 3]);
         // 45 deg pocket under the LED so the cut filament end can face up
-        translate([led_x, led_y_world()-1.0, fil_z]) rotate([45,0,0]) translate([-1.1,-1.1,0]) cube([2.2, 2.2, 3]);
+        pipe_mirror() translate([led_x, led_y_world()-1.0, fil_z]) rotate([45,0,0]) translate([-1.1,-1.1,0]) cube([2.2, 2.2, 3]);
         // side vents beside the PD MOSFETs (both sides)
         for (s=[-1,1], i=[0:4]) translate([pd_x0+5+i*2.8, s*W/2, Z0+pd_z+pd_t+1.0]) rotate([90,0,0])
             translate([0,0,-3]) linear_extrude(6) hull() for (z=[0, 3.2]) translate([0, z]) circle(d=1.3);
@@ -180,6 +182,7 @@ module base() {
     }
 }
 function led_y_world() = led_dy;
+module pipe_mirror() { if (pipe_side < 0) mirror([0,1,0]) children(); else children(); }  // light-pipe features are drawn on +Y
 function oled_glass_x0() = oled_x0 + oled_pcb[0] - oled_glass_end - oled_glass[0];
 function oled_pcb_pocket_x0() = oled_x0 - 0.3;
 function oled_aa_cx()    = oled_glass_x0() + oled_glass[0]/2 - oled_aa_dx;
@@ -269,11 +272,11 @@ module ghosts() {
     color([0.15,0.15,0.15]) translate([pd_x0+34, -3.5, pd_top]) cube([7, 7, 1.0]);        // RP2040
     color([0.1,0.2,0.6]) translate([sm_x0, -sm_w/2, Z0+sm_under]) cube([sm_l, sm_w, sm_t]);
     color([0.9,0.9,0.9]) translate([sm_x1-4, -sm_w/2+3, Z0+sm_under-1.0]) cube([3, 12, 1.0]); // ceramic antenna
-    color([1,0.2,0.8]) translate([led_x-1, led_dy-1, Z0+sm_under-0.9]) cube([2,2,0.9]);     // WS2812
+    pipe_mirror() color([1,0.2,0.8]) translate([led_x-1, led_dy-1, Z0+sm_under-0.9]) cube([2,2,0.9]);     // WS2812
     color([1,0.9,0.6,0.8]) translate([0,0,Z0]) translate([sm_x0, -sm_w/2, sm_under+sm_t]) cube([sm_l-sm_over, sm_w, tape_t]);
     color([0.2,0.2,0.2]) translate([xt_x0-2.2, -2.2, Z0+xt_zc-1.1]) cube([2.2, 4.4, 2.2]);   // SMBJ33A TVS across the XT30 solder cups
     color([0.95,0.85,0.1]) translate([xt_x0, -xt_w/2, Z0+xt_zc-xt_h/2]) cube([xt_L, xt_w, xt_h]);
-    color([0.85,0.95,1.0]) translate([led_x, led_dy-0.4, fil_z]) rotate([-90,0,0]) cylinder(d=fil_d, h=W/2-led_dy+0.4);
+    pipe_mirror() color([0.85,0.95,1.0]) translate([led_x, led_dy-0.4, fil_z]) rotate([-90,0,0]) cylinder(d=fil_d, h=W/2-led_dy+0.4);
 }
 
 module cutbox() translate([-5, 4, -5]) cube([L+10, W, H+20]);
