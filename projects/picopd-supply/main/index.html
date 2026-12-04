@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -90,7 +91,7 @@
       <button class="switch" id="epr" aria-label="28 V mode"></button>
     </div>
   </div>
-  <div class="muted" id="foot"></div>
+  <div class="muted"><span id="foot"></span> · <a href="/setup" style="color:inherit">Settings</a></div>
 </main>
 <div id="toast"></div>
 <script>
@@ -145,6 +146,13 @@ function renderPdos() {
   const key = list.map(q => q.index + q.kind + q.max_mv).join();
   if (key !== pdoKey) {               // rebuild only when the charger's list changes, so taps never hit a stale button
     pdoKey = key; box.innerHTML = '';
+    if (!list.length) {
+      const n = document.createElement('div'); n.className = 'muted';
+      n.textContent = st.mode === 'none'
+        ? 'No charger connected, so there are no profiles to pick. Plug a USB-C PD charger into the PicoPD (unplug the ESP32’s own USB-C first).'
+        : 'This charger offers no profiles the supply can use.';
+      box.appendChild(n);
+    }
     for (const q of list) {
       const b = document.createElement('button');
       b.textContent = pdoLabel(q); b.dataset.index = q.index;

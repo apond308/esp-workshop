@@ -7,6 +7,8 @@ still unverified on the Plus: confirm it before relying on it.
 |---|---|---|
 | Chip | ESP32-C3, silicon rev v0.4, 1 core, 4 MB flash (DIO, 80 MHz) | ✅ 2026-11-10, boot log |
 | USB | Native USB-Serial/JTAG only (no CP210x/CH340), USB-C on GPIO18/19, VID:PID 303A:1001 | ✅ 2026-11-10, Windows device list |
+| Silkscreen | Reads just "ESP32C3 Super Mini": no "Plus" printed, so the print can't tell Plus from plain. Chip/flash readout (`esptool flash-id`: rev v0.4, embedded 4 MB XMC flash) is identical too | ✅ 2026-12-01, second board (jarvis-desk), Andrew confirmed it's a Plus |
+| Wi-Fi | Connected at -65 dB through a floor/room without the TX-power workaround (ESPHome 2026.10.2, esp-idf) | ✅ 2026-12-01, jarvis-desk boot log |
 | Onboard LED | **GPIO8, active-HIGH** (HIGH = on, LOW = off). Many plain SuperMini boards are active-low, so don't assume | ✅ 2026-11-10, blink-led probe, observed by Andrew |
 | BOOT button | GPIO9 (hold while tapping RESET to enter download mode) | |
 | Exposed GPIOs | 0–10, 20, 21 (flash pins 12–17 not broken out) | |

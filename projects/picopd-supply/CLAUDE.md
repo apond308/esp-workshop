@@ -6,8 +6,8 @@ Workshop-wide rules and the `esp.py` command reference are in the repo root `CLA
 A pocket USB-C bench supply: a CentyLab **PicoPD Pro** (AP33772S PD 3.1 sink, 5 A, up to 30 V) with an **ESP32-C3
 SuperMini Plus** stacked underneath as the brain. The ESP32 drives the AP33772S over I2C and serves a phone page:
 pick a charger profile, set voltage and current limit, switch the output, see live V / A / W / °C.
-Design doc: Andrew's "PicoPD Pro mini bench supply plan" (2026-12-03). Enclosure CAD lives in `picopd-enclosure/v3`
-(not in this repo).
+Design doc: Andrew's "PicoPD Pro mini bench supply plan" (2026-12-03). Enclosure CAD lives in `hardware/` (copied from
+the project's `picopd-enclosure/v3` and `rotopd-enclosure` on 2026-12-04).
 
 ## Hardware
 - **Board:** TENSTAR ESP32-C3 SuperMini Plus ([board notes](../../docs/boards/tenstar-esp32c3-supermini-plus.md))
@@ -31,6 +31,25 @@ OLED would be 0x3C). Harmless so far; find out what it is before adding another 
 **Power and USB rule:** never have the PicoPD's USB-C and the SuperMini's USB-C plugged in at the same time.
 With only the SuperMini plugged in, its 5 V back-feeds the PicoPD through pin 36 and the buck converter's body diode
 and partly powers it (enough for the AP33772S to answer on I2C, with no charger). That's how bench flashing works.
+
+## Open-source layout (added 2026-12-04, v0.2.0)
+This folder is being kept publish-ready (see README.md). Licenses: firmware MIT (`LICENSE`), `hardware/` and `docs/`
+CC BY-SA 4.0 (`hardware/LICENSE.md`); every source file has an SPDX line, keep adding it. Never copy code from
+CentyLab's GPL AP33772S library (register facts only). Enclosure SCAD lives in `hardware/` now (render with
+`hardware/make_stls.sh`); user docs in `docs/`; user-facing changes go in `CHANGELOG.md`.
+- **Build variants:** `CMakePresets.json` + `variants/<name>.defaults` + `main/Kconfig.projbuild`.
+  `idf.py --preset picopd-oled build`. The `default` preset = `picopd`, builds into `build/` with `./sdkconfig`,
+  so `esp.py build` keeps working. RotoPD and encoder variants `#error` "coming soon" (`main/variant.h`).
+- **Settings in NVS** (`main/settings.c`): home Wi-Fi, hotspot password, device password, MQTT broker. `secrets.h`
+  is optional dev defaults only (`DEVICE_PASSWORD` too). Three quick power-ons (<10 s each) wipe them.
+- **Auth (v0.2.1): none by default** (Andrew found the browser login prompt weird). `CONFIG_SUPPLY_WEB_PASSWORD=y`
+  (Kconfig, default n) makes the Settings page (`/setup`, `main/setup.html`) offer an optional device password: HTTP
+  Basic, any user name, on every page/API/OTA; empty = still open. With the option off, a stored `dev_pass` is ignored.
+- **Improv Wi-Fi** (`main/improv.c`): serial over USB Serial/JTAG always; BLE (NimBLE) for 10 min after boot only
+  while no home Wi-Fi is saved (BLE costs ~70 KB heap). `net_provision()` in net.c does the join + save.
+- **Home Assistant** (`main/mqtt_ha.c`): MQTT discovery under `homeassistant/`, topics `picopd/picopd_xxxxxx/...`.
+  Off when no broker URL. Needs the `espressif/mqtt` managed component (moved out of IDF 6).
+- v0.2.1 is on Andrew's board (2026-12-04); see Status.
 
 ## Firmware layout (v0.1.4)
 - `main/ap33772s.c`: register driver (datasheet DS46176 Rev. 6-2 + CentyLab AP33772S-Cpp).
@@ -66,6 +85,18 @@ and partly powers it (enough for the AP33772S to answer on I2C, with no charger)
 - Next: solder the output side (fuse, XT30, TVS), meter-check polarity and voltage at the XT30, then a known load
   (current reading, firmware trip, chip OCPTHR trip). Try 28 V with a 240 W EPR cable.
 - rp2040-sleep built and flashed 2026-12-03.
+- 2026-12-04: **v0.2.0 flashed over USB** (COM5, back-fed, no charger), `picopd` preset; old `./sdkconfig` moved to
+  `sdkconfig.v014.bak` first so BT/NimBLE came on. Serial log: AP33772S at 0x52 (+ 0x70), output forced off,
+  settings "home Wi-Fi set (from secrets.h), device password NOT SET", joined home Wi-Fi (10.0.0.41, -60 dBm),
+  BLE Improv advertising as `PicoPD-FEA1`, MQTT off. `/` → 302 `/setup`, `/setup` 200. Heap ~70 KB free, min 54 KB,
+  steady over 1 min (was ~179 KB in v0.1.x; NimBLE + Improv cost ~110 KB; check it recovers after the 10 min BLE
+  window). Harmless: one `i2c.master: probe device timeout` during the scan, `NimBLE: Failed to persist local IRK (rc=8)`.
+  Not yet tested: setup page flow, auth, 3-power-cycle reset, Improv, MQTT.
+- 2026-12-04 (later): Andrew set a password, got the browser login popup, and asked for no password at all. **v0.2.1**
+  makes it an opt-in build option (default off) and runs BLE Improv only while no home Wi-Fi is saved. Flashed: page
+  `/` 200 with no auth, `/api/setup` reports `password_option:false`, heap 142 KB free. His "missing voltage
+  selection / profiles" was no charger connected (board back-fed from the PC: `mode none`, `pdos: []`); the page now
+  says so.
 
 ## Project-specific notes
 - **28 V (EPR):** the chip's PDCONFIG power-on value is 0x03 (EPR_MODE_EN and PPS_AVS_EN on), read back as 3 on

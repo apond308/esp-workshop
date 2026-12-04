@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Minimal RP2040 .bin -> .uf2 converter (flash at 0x10000000), so building needs no picotool."""
 import struct, sys
 src, dst = sys.argv[1], sys.argv[2]

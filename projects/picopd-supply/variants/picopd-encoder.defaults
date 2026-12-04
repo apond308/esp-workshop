@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+# Variant: picopd-encoder (applied on top of ../sdkconfig.defaults)
+CONFIG_SUPPLY_BOARD_PICOPD_PRO=y
+CONFIG_SUPPLY_ENCODER=y

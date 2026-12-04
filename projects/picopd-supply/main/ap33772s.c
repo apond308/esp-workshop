@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 #include "ap33772s.h"
 
 #include <string.h>

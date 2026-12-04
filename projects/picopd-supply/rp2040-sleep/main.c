@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // rp2040-sleep: parks the PicoPD Pro's RP2040 at minimum power so the ESP32 can own the AP33772S.
 //
 // 1. Every GPIO goes high-impedance: no function, output off, input buffer off, pulls off.

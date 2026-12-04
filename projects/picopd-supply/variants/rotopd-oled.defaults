@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+# Variant: rotopd-oled (applied on top of ../sdkconfig.defaults)
+CONFIG_SUPPLY_BOARD_ROTOPD_PRO=y
+CONFIG_SUPPLY_OLED=y

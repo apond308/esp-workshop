@@ -9,13 +9,24 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 1.15.1
+  espressif/mqtt:
+    component_hash: fb18bc3b65aa8c94693a9811ffc322cca8a65d92d5ec84983d3e385080e3969c
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.1.0
   idf:
     source:
       type: idf
     version: 6.0.3
 direct_dependencies:
 - espressif/mdns
+- espressif/mqtt
 - idf
-manifest_hash: 66ea8289fba087d023d04ed391635cb841a631291354928c6b38591f7145a967
+manifest_hash: d3a83ea5c06bc4f6c1a26f1ef1ac72bf2f84013e26db83ccab1e4e380d00361b
 target: esp32c3
 version: 3.0.0

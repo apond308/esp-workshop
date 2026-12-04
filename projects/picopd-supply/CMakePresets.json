@@ -1,0 +1,86 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "PicoPD Pro (same as 'picopd', builds into ./build)",
+      "binaryDir": "build",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/picopd.defaults",
+        "SDKCONFIG": "./sdkconfig"
+      }
+    },
+    {
+      "name": "picopd",
+      "displayName": "PicoPD Pro",
+      "binaryDir": "build/picopd",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/picopd.defaults",
+        "SDKCONFIG": "./build/picopd/sdkconfig"
+      }
+    },
+    {
+      "name": "picopd-encoder",
+      "displayName": "PicoPD Pro + rotary encoder (coming soon)",
+      "binaryDir": "build/picopd-encoder",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/picopd-encoder.defaults",
+        "SDKCONFIG": "./build/picopd-encoder/sdkconfig"
+      }
+    },
+    {
+      "name": "picopd-oled",
+      "displayName": "PicoPD Pro + OLED",
+      "binaryDir": "build/picopd-oled",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/picopd-oled.defaults",
+        "SDKCONFIG": "./build/picopd-oled/sdkconfig"
+      }
+    },
+    {
+      "name": "picopd-oled-encoder",
+      "displayName": "PicoPD Pro + OLED + rotary encoder (coming soon)",
+      "binaryDir": "build/picopd-oled-encoder",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/picopd-oled-encoder.defaults",
+        "SDKCONFIG": "./build/picopd-oled-encoder/sdkconfig"
+      }
+    },
+    {
+      "name": "rotopd",
+      "displayName": "RotoPD Pro (coming soon)",
+      "binaryDir": "build/rotopd",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/rotopd.defaults",
+        "SDKCONFIG": "./build/rotopd/sdkconfig"
+      }
+    },
+    {
+      "name": "rotopd-encoder",
+      "displayName": "RotoPD Pro (coming soon) + rotary encoder (coming soon)",
+      "binaryDir": "build/rotopd-encoder",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/rotopd-encoder.defaults",
+        "SDKCONFIG": "./build/rotopd-encoder/sdkconfig"
+      }
+    },
+    {
+      "name": "rotopd-oled",
+      "displayName": "RotoPD Pro (coming soon) + OLED",
+      "binaryDir": "build/rotopd-oled",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/rotopd-oled.defaults",
+        "SDKCONFIG": "./build/rotopd-oled/sdkconfig"
+      }
+    },
+    {
+      "name": "rotopd-oled-encoder",
+      "displayName": "RotoPD Pro (coming soon) + OLED + rotary encoder (coming soon)",
+      "binaryDir": "build/rotopd-oled-encoder",
+      "cacheVariables": {
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;variants/rotopd-oled-encoder.defaults",
+        "SDKCONFIG": "./build/rotopd-oled-encoder/sdkconfig"
+      }
+    }
+  ]
+}

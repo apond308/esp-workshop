@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Supply control: owns the I2C bus and the AP33772S. Everything else talks to it through these calls.
 #pragma once
 

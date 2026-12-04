@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supply setup</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f4; --card:#fff; --fg:#1d1d1b; --mut:#6b6b66; --on:#1f8f4e; --bad:#c43c2f; --line:#e2e2dc; --acc:#2a5bd7; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1f1f1d; --fg:#ececea; --mut:#9a9a94; --line:#333330; --acc:#6d93f2; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:440px; margin:0 auto; padding:16px; display:grid; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; gap:10px; }
+  h1 { font-size:1.2rem; margin:0; }
+  h2 { font-size:1rem; margin:0; }
+  label { display:grid; gap:4px; color:var(--mut); font-size:.9rem; }
+  input { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); width:100%; }
+  .muted { color:var(--mut); font-size:.85rem; margin:0; }
+  button { font:inherit; font-weight:600; border-radius:10px; border:none; padding:14px; color:#fff; background:var(--acc); cursor:pointer; }
+  button:disabled { opacity:.6; }
+  #msg { display:none; border-radius:8px; padding:10px; }
+  #msg.bad { display:block; background:var(--bad); color:#fff; }
+  #msg.ok { display:block; background:var(--on); color:#fff; }
+  a { color:inherit; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Settings</h1>
+  <p class="muted">Join your home Wi-Fi and set up Home Assistant. Empty password fields keep their current value. The supply reboots after saving.</p>
+  <form id="f" class="card">
+    <div id="pwbox" style="display:none; gap:10px">
+    <h2>Device password (optional)</h2>
+    <label>New password (8+ characters)<input name="dev_pass" type="password" autocomplete="new-password" minlength="8" maxlength="63"></label>
+    <label id="clearrow" style="display:none; grid-template-columns:auto 1fr; align-items:center"><input name="dev_pass_clear" type="checkbox" value="1" style="width:auto"> Remove the password</label>
+    <p class="muted" id="devhint">No password now: anyone on your network can open this page. With one, your browser asks for it (any user name), and firmware updates need it too.</p>
+    </div>
+
+    <h2>Home Wi-Fi</h2>
+    <label>Network name<input name="wifi_ssid" maxlength="32" autocomplete="off"></label>
+    <label>Wi-Fi password<input name="wifi_pass" type="password" maxlength="63" autocomplete="off"></label>
+    <p class="muted">Leave the name empty to use the supply's own hotspot only. Once joined, open <b id="host">http://picopd.local</b>.</p>
+
+    <h2>Hotspot</h2>
+    <label>New hotspot password (optional, 8+)<input name="ap_pass" type="password" minlength="8" maxlength="63" autocomplete="new-password"></label>
+    <p class="muted">The hotspot starts when home Wi-Fi isn't reachable. Empty keeps the current one.</p>
+
+    <h2>Home Assistant (optional)</h2>
+    <label>MQTT broker<input name="mqtt_url" maxlength="96" placeholder="mqtt://homeassistant.local" autocomplete="off"></label>
+    <div class="grid2">
+      <label>MQTT user<input name="mqtt_user" maxlength="63" autocomplete="off"></label>
+      <label>MQTT password<input name="mqtt_pass" type="password" maxlength="63" autocomplete="off"></label>
+    </div>
+    <p class="muted">With HA's Mosquitto add-on, use the HA user you made for MQTT. The supply then shows up under Settings → Devices with its output switch, voltage, current limit and readings. Leave the broker empty to turn this off.</p>
+
+    <button id="save" type="submit">Save and reboot</button>
+  </form>
+  <div id="msg"></div>
+  <p class="muted"><a href="/">Back to the supply</a></p>
+  <p class="muted">Start over: plug the supply in and unplug it within 10 s, three times in a row. Wi-Fi, passwords and Home Assistant settings reset; the firmware stays.</p>
+</main>
+<script>
+const f = document.getElementById('f'), msg = document.getElementById('msg');
+function show(text, ok) { msg.textContent = text; msg.className = ok ? 'ok' : 'bad'; }
+fetch('/api/setup').then(r => r.json()).then(info => {
+  f.wifi_ssid.value = info.wifi_ssid || '';
+  f.mqtt_url.value = info.mqtt_url || '';
+  f.mqtt_user.value = info.mqtt_user || '';
+  document.getElementById('host').textContent = `http://${info.hostname}.local`;
+  if (info.password_option) document.getElementById('pwbox').style.display = 'grid';
+  if (info.password_on) {
+    document.getElementById('clearrow').style.display = 'grid';
+    document.getElementById('devhint').textContent = 'A password is on. Empty keeps it; tick the box to remove it.';
+  }
+}).catch(() => {});
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const save = document.getElementById('save');
+  save.disabled = true;
+  try {
+    const r = await fetch('/api/setup', { method: 'POST', body: new URLSearchParams(new FormData(f)) });
+    if (!r.ok) throw new Error((await r.text()) || r.statusText);
+    const ssid = f.wifi_ssid.value;
+    show(ssid ? `Saved. Rebooting and joining "${ssid}". Reconnect your phone to that network and open ${document.getElementById('host').textContent}.`
+              : 'Saved. Rebooting into hotspot mode. Reconnect to the supply\'s hotspot and open http://192.168.4.1.', true);
+  } catch (err) {
+    show(err.message, false);
+    save.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

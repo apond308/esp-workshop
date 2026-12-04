@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Driver for the Diodes AP33772S USB PD 3.1 sink controller (I2C address 0x52).
 // Register map from the AP33772S datasheet (DS46176 Rev. 6-2) and CentyLab's AP33772S-Cpp library.
 #pragma once

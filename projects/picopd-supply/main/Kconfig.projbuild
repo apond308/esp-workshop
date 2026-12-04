@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+# Build variant. Normally picked with a preset (idf.py --preset <name> build, see CMakePresets.json);
+# `idf.py menuconfig` -> "Supply build variant" shows the same options.
+menu "Supply build variant"
+
+    choice SUPPLY_BOARD
+        prompt "Power board"
+        default SUPPLY_BOARD_PICOPD_PRO
+
+        config SUPPLY_BOARD_PICOPD_PRO
+            bool "CentyLab PicoPD Pro (5 A, up to 28 V)"
+        config SUPPLY_BOARD_ROTOPD_PRO
+            bool "CentyLab RotoPD Pro (240 W, up to 48 V) - coming soon"
+    endchoice
+
+    config SUPPLY_OLED
+        bool "0.91in 128x32 SSD1306 OLED on the lid (display support coming soon)"
+        default n
+        help
+            Builds with the OLED driver hooks. The case uses the OLED lid. Until the display code lands,
+            the firmware only checks the OLED answers at I2C address 0x3C and logs it.
+
+    config SUPPLY_ENCODER
+        bool "Rotary encoder for local control - coming soon"
+        default n
+
+    config SUPPLY_WEB_PASSWORD
+        bool "Offer an optional password for the web page, API and OTA"
+        default n
+        help
+            Off (the default): the web page, JSON API and firmware updates are open to anyone on the same network,
+            with no login prompt. On: the Settings page offers a device password (HTTP Basic auth, any user name);
+            leaving it empty still means no password.
+
+    config SUPPLY_IMPROV_BLE
+        bool "Improv Wi-Fi setup over Bluetooth LE"
+        default y
+        depends on BT_NIMBLE_ENABLED
+        help
+            Lets the Home Assistant app (or any Improv client) send Wi-Fi details over Bluetooth while the supply
+            has no home Wi-Fi saved yet. Bluetooth turns off after the setup window. Improv over USB serial is
+            always available.
+
+    config SUPPLY_IMPROV_BLE_MINUTES
+        int "Bluetooth setup window (minutes after power-up)"
+        default 10
+        depends on SUPPLY_IMPROV_BLE
+
+    config SUPPLY_NAME
+        string
+        default "RotoPD" if SUPPLY_BOARD_ROTOPD_PRO
+        default "PicoPD"
+
+    config SUPPLY_HOSTNAME
+        string "mDNS host name (<name>.local)"
+        default "rotopd" if SUPPLY_BOARD_ROTOPD_PRO
+        default "picopd"
+
+endmenu

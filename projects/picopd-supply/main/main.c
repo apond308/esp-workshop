@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // picopd-supply: ESP32-C3 SuperMini Plus driving a CentyLab PicoPD Pro's AP33772S over I2C,
 // with a phone web page for voltage, current limit and output on/off. See ../CLAUDE.md.
 
@@ -13,6 +14,10 @@
 #include "freertos/task.h"
 #include "net.h"
 #include "nvs_flash.h"
+#include "improv.h"
+#include "mqtt_ha.h"
+#include "settings.h"
+#include "variant.h"
 #include "supply.h"
 
 static const char *TAG = "main";
@@ -72,6 +77,14 @@ static i2c_master_bus_handle_t i2c_start(void)
         }
     }
     ESP_LOGI(TAG, "i2c scan: %d device(s)", found);
+#if VARIANT_HAS_OLED
+    // Display support is coming soon; for now just confirm the module is wired.
+    if (i2c_master_probe(bus, 0x3C, 10) == ESP_OK) {
+        ESP_LOGI(TAG, "oled: found at 0x3c (display driver coming soon)");
+    } else {
+        ESP_LOGW(TAG, "oled: this is an OLED build but nothing answers at 0x3c, check its 4 wires");
+    }
+#endif
     return bus;
 }
 
@@ -82,7 +95,7 @@ void app_main(void)
     ESP_ERROR_CHECK(supply_start(bus));
 
     const esp_app_desc_t *app = esp_app_get_description();
-    ESP_LOGI(TAG, "%s %s (IDF %s), built %s %s, reset reason %d", app->project_name, app->version, app->idf_ver,
+    ESP_LOGI(TAG, "%s %s [%s] (IDF %s), built %s %s, reset reason %d", app->project_name, app->version, VARIANT_NAME, app->idf_ver,
              app->date, app->time, (int)esp_reset_reason());
 
     gpio_config_t led = {.pin_bit_mask = 1ULL << PIN_LED, .mode = GPIO_MODE_OUTPUT};
@@ -95,8 +108,11 @@ void app_main(void)
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    settings_init();
 
     net_start();
+    improv_start();
+    mqtt_ha_start();
 
     // OTA rollback: this image booted and the web server is up, so keep it.
     esp_ota_mark_app_valid_cancel_rollback();
