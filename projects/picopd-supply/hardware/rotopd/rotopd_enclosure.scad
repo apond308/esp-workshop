@@ -181,6 +181,10 @@ module base() {
             linear_extrude(rear_w+2) offset(r=1.0) square([usb_hh+0.6-2, usb_w+0.6-2], center=true);
         translate([-0.01, usb_y, usb_zc]) rotate([0,90,0])
             linear_extrude(usb_plug_recess[2]+0.01) offset(r=2.0) square([usb_plug_recess[1]-4, usb_plug_recess[0]-4], center=true);
+        // v4: open the USB-C cutout and its plug recess through the top of the rear wall (U-slot).
+        // v3 left a ~0.1 mm strip over the recess that had to be bridged and printed badly; the lid key closes the top now.
+        translate([-1, usb_y-(usb_w+0.6)/2, usb_zc]) cube([rear_w+2, usb_w+0.6, H]);
+        translate([-0.01, usb_y-usb_plug_recess[0]/2, usb_zc]) cube([usb_plug_recess[2]+0.01, usb_plug_recess[0], H]);
         // XT30 opening
         translate([xt_x0-0.01, 0, Z0+xt_zc]) rotate([0,90,0])
             linear_extrude(L) offset(r=0.6) square([xt_h+0.3-1.2, xt_w+0.3-1.2], center=true);
@@ -191,8 +195,8 @@ module base() {
         // side vents beside the MOSFETs, shunt and buck (both sides, at board-top level)
         for (s=[-1,1], i=[0:6]) translate([rp_x0+7+i*2.8, s*W/2, rp_top+0.8]) rotate([90,0,0])
             translate([0,0,-3]) linear_extrude(6) hull() for (z=[0, min(3.2, H-lip_d-rp_top-2.4)]) translate([0, z]) circle(d=1.3);
-        // rear lid-tongue slot
-        translate([rear_w-1.0, -4.5, H-lip_d+0.1]) cube([1.01+0.5, 9, 1.2]);
+        // v4: no rear lid-tongue slot. The wall above the USB-C is now open (U-slot), so the lid key
+        // below fills it and locates the lid at this end instead.
         // pilot holes for M2 self-tappers
         for (s=[-1,1]) translate([boss_x, s*boss_y, Z0+1.0]) cylinder(d=1.7, h=inner_h);
         // rubber-foot recesses
@@ -218,8 +222,13 @@ module lid() {
                 translate([rear_w+fit, 0, H-lip_d]) rrect(xi1-rear_w-2*fit, Wi-2*fit, 0.6, lip_d+0.01);
                 translate([rear_w+fit+1.2, 0, H-lip_d-1]) rrect(xi1-rear_w-2*fit-2.4, Wi-2*fit-2.4, 0.3, lip_d+2);
                 for (s=[-1,1]) translate([boss_x, s*boss_y, H-lip_d-1]) cylinder(d=5.6, h=lip_d+1);
+                // v4: notch over the XT30 end. In v3 the front band of this lip landed on the XT30 cradle
+                // cheeks (top 0.2 mm above the lip's underside) and on the XT30 itself, so the lid could not seat at that end.
+                translate([xt_x0, -(xt_w/2+0.15+1.2+0.4), H-lip_d-1]) cube([xi1, xt_w+0.3+2.4+0.8, lip_d+1]);
             }
-            translate([rear_w-0.9, -4.3, H-lip_d+0.25]) cube([1.0+fit+0.1, 8.6, 0.9]);
+            // v4: key that drops into the open top of the USB-C U-slot (replaces the old rear tongue).
+            // It closes the top of the USB-C opening, behind the plug recess, with fit side clearance.
+            translate([usb_plug_recess[2]+fit, usb_y-(usb_w+0.6)/2+fit, usb_zc+(usb_hh+0.6)/2]) cube([rear_w-usb_plug_recess[2]+0.01, usb_w+0.6-2*fit, H-(usb_zc+(usb_hh+0.6)/2)+0.02]);
             // clamp tubes onto the two mounting-hole copper rings (over the base pins)
             for (y=rp_hole_y) translate([rp_x0+rp_hole_dx, y, rp_top-preload])
                 difference() { cylinder(d=4.2, h=HL-rp_top+preload+0.01); translate([0,0,-1]) cylinder(d=2.6, h=2.6); }
@@ -250,7 +259,7 @@ module lid() {
             translate([0,0,lid_t+0.02]) linear_extrude(0.01) square([oled_active[0]+1.2+1.6, oled_active[1]+1.2+1.6], center=true);
         }
         translate([rp_x0+25, -8.4, HL+lid_t-0.4]) linear_extrude(0.5)
-            text("RotoPD", size=3.2, halign="center", valign="center", font="Liberation Sans:style=Bold");
+            text("TinyBench", size=3.2, halign="center", valign="center", font="Liberation Sans:style=Bold");
         translate([L-4.0, xt_w/2-1.5, HL+lid_t-0.4]) linear_extrude(0.5) text("+", size=3, halign="center", valign="center");
         translate([L-4.0, -(xt_w/2-1.5), HL+lid_t-0.4]) linear_extrude(0.5) text("-", size=3, halign="center", valign="center");
     }
