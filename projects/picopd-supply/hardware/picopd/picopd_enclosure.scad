@@ -73,6 +73,8 @@ corner_r= 2.5;
 fit     = 0.15;   // print clearance for lid lip
 lip_d   = 1.6;    // lid lip depth
 preload = 0.15;   // lid clamp interference on boards
+clamp_trim = 1.0; // v4.1: far-end lid clamps shortened. Printed v4 with the boards taped in sat ~1-1.5 mm higher
+                  // than designed (foam tape/Super Mini stack), so the clamps held the lid open. Tune to your tape.
 fil_d   = 1.75;   // light pipe = clear PLA/PETG filament
 usb_plug_recess = [12.4, 6.8, 1.0]; // outer pocket so fat cable overmolds seat fully
 
@@ -126,7 +128,9 @@ module base() {
                 translate([0,0,pd_z+pd_t-0.2]) cylinder(d1=pd_hole_d-0.25, d2=0.8, h=0.4);
             }
             // Super Mini corner pads (2x2) each with an L-shaped locating lip outside the corner
-            for (sx=[-1,1], sy=[-1,1]) {
+            // v4.1: no pad at the inner corner on the side away from the light pipe (sx=-1, sy=-1). The 4
+            // board-to-board wires run along that side of the Super Mini and Andrew had to snip it off.
+            for (sx=[-1,1], sy=[-1,1]) if (!(sx<0 && sy<0)) {
                 cx = (sx<0) ? sm_x0 : sm_x1;      // corner of the Super Mini outline
                 cy = sy*sm_w/2;
                 translate([cx - (sx>0?2:0), cy - (sy>0?2:0), Z0-0.01]) cube([2, 2, sm_under+0.01]);
@@ -207,8 +211,8 @@ module lid() {
             // and pushed the lid up. The USB end is held by the base pins plus the rear-wall cutout
             // around the receptacle, and by a light pad on top of the USB-C shell below.
             for (s=[-1,1])
-                translate([pd_x1-pd_hole_far_dx, s*pd_hole_far_dy, pd_top-preload])
-                    difference() { cylinder(d=3.4, h=H-pd_top+preload+0.01); translate([0,0,-1]) cylinder(d=1.9, h=2.5); }
+                translate([pd_x1-pd_hole_far_dx, s*pd_hole_far_dy, pd_top-preload+clamp_trim])
+                    difference() { cylinder(d=3.4, h=H-pd_top+preload-clamp_trim+0.01); translate([0,0,-1]) cylinder(d=1.9, h=2.5); }
             // light pad resting on the USB-C shell (0.1 mm gap, so it never lifts the lid)
             translate([pd_x0+1.0, -2.5, pd_top+usb_h+0.1]) cube([4.0, 5.0, H-(pd_top+usb_h+0.1)+0.01]);
             // OLED fence: locates the module PCB under the lid (open at the pin end for the wires)

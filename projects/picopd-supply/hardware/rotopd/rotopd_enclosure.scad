@@ -98,6 +98,8 @@ corner_r= 2.5;
 fit     = 0.15;
 lip_d   = 1.6;
 preload = 0.15;
+clamp_trim = 1.0; // v4.1: far-end lid clamps shortened. Printed v4 with the boards taped in sat ~1-1.5 mm higher
+                  // than designed (foam tape/Super Mini stack), so the clamps held the lid open. Tune to your tape.
 fil_d   = 1.75;
 usb_plug_recess = [12.4, 6.8, 1.0];
 
@@ -233,11 +235,11 @@ module lid() {
             for (y=rp_hole_y) translate([rp_x0+rp_hole_dx, y, rp_top-preload])
                 difference() { cylinder(d=4.2, h=HL-rp_top+preload+0.01); translate([0,0,-1]) cylinder(d=2.6, h=2.6); }
             // far-end clamp 1: pad on top of the Qwiic connector (presses the board onto the Super Mini)
-            translate([rp_x0+jst_dx[0]+1.0, jst_y[0]+0.6, rp_top+jst_h-preload])
-                cube([jst_dx[1]-jst_dx[0]-2.0, 2.3, HL-(rp_top+jst_h)+preload+0.01]);
+            translate([rp_x0+jst_dx[0]+1.0, jst_y[0]+0.6, rp_top+jst_h-preload+clamp_trim])
+                cube([jst_dx[1]-jst_dx[0]-2.0, 2.3, HL-(rp_top+jst_h)+preload-clamp_trim+0.01]);
             // far-end clamp 2: finger between the output pads (or on the terminal body)
-            translate([rp_x0+33.9, (out_plus_y+out_gnd_y)/2-0.6, press_top-preload])
-                cube([1.6, 1.6, HL-press_top+preload+0.01]);
+            translate([rp_x0+33.9, (out_plus_y+out_gnd_y)/2-0.6, press_top-preload+clamp_trim])
+                cube([1.6, 1.6, HL-press_top+preload-clamp_trim+0.01]);
             // light pad on the USB-C shell (0.1 mm gap)
             translate([rp_x0+1.0, usb_y-2.5, rp_bot+usb_zhi+0.1]) cube([3.5, 5.0, HL-(rp_bot+usb_zhi+0.1)+0.01]);
             if (has_oled) oled_holder();
