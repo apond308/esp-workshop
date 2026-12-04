@@ -127,3 +127,11 @@ with no wake source. Saves the RP2040's ~20-25 mA. Flash: hold BOOT on the PicoP
 the PC, drag `rp2040_sleep.uf2` onto RPI-RP2. Must be done before the case is closed (BOOT button).
 Build (Windows): xPack arm-none-eabi-gcc + Pico SDK, CMake/Ninja from the Espressif tools, `-DPICO_NO_PICOTOOL=1`,
 then `objcopy -O binary` and `python bin2uf2.py in.bin rp2040_sleep.uf2`. No stdio is linked (its UART is on GP0).
+
+## Public repo (TinyBench)
+Published 2026-12-04 as **TinyBench** ("the TinyBench power supply" in public text): https://github.com/apond308/tinybench
+(public), local checkout `C:\Users\apond\projects\wifi-pd-supply`. Layout there: `firmware/` (this folder's
+firmware files), `hardware/`, `docs/`, `flasher/`; no CLAUDE.md. Browser flasher: https://apond308.github.io/tinybench/
+(GitHub Actions builds `picopd` + `picopd-oled` in the `espressif/idf:v6.0.3` image; a `v*` tag makes a release with
+binaries, STLs and `rp2040_sleep.uf2`). Changes made here must be copied over by hand (paths differ); the public repo
+is now the place to publish from. Never name the repo or product after CentyLab, PicoPD or RotoPD.
