@@ -98,6 +98,9 @@ corner_r= 2.5;
 fit     = 0.15;
 lip_d   = 1.6;
 preload = 0.15;
+usb_pad_gap = 0.6; // v4.3: lid pad over the USB-C shell. Was 0.1; on Andrew's v4.2 print the USB end sat ~0.3-0.5 mm
+                   // high and the lid would not close there, so the pad and the U-slot key now stay well clear.
+key_gap  = 0.5;    // v4.3: extra gap between the lid's U-slot key and the top of the USB-C opening
 clamp_trim = 1.0; // v4.1: far-end lid clamps shortened. Printed v4 with the boards taped in sat ~1-1.5 mm higher
                   // than designed (foam tape/Super Mini stack), so the clamps held the lid open. Tune to your tape.
 fil_d   = 1.75;
@@ -144,6 +147,11 @@ module shell_outer() {
         translate([0, 0, 0.4]) rrect(L, W, corner_r, H-0.4);
     }
 }
+// v4.3 lid lettering: printed v4 text (0.4 mm deep, 4 mm) blobbed on a textured bed and the B read as an 8.
+// Now bigger, 0.6 mm deep (3 layers at 0.2), strokes widened 0.12 mm each side so they come out ~0.9 mm wide.
+label_depth = 0.6;
+module label(t, size) linear_extrude(label_depth+0.01) offset(delta=0.12)
+    text(t, size=size, spacing=1.1, halign="center", valign="center", font="Liberation Sans:style=Bold");
 module slot(len, wid) { hull() for (s=[-1,1]) translate([s*(len-wid)/2, 0]) circle(d=wid); }
 
 // ---------------- BASE ----------------
@@ -230,10 +238,10 @@ module lid() {
             }
             // v4: key that drops into the open top of the USB-C U-slot (replaces the old rear tongue).
             // It closes the top of the USB-C opening, behind the plug recess, with fit side clearance.
-            translate([usb_plug_recess[2]+fit, usb_y-(usb_w+0.6)/2+fit, usb_zc+(usb_hh+0.6)/2]) cube([rear_w-usb_plug_recess[2]+0.01, usb_w+0.6-2*fit, H-(usb_zc+(usb_hh+0.6)/2)+0.02]);
+            translate([usb_plug_recess[2]+fit, usb_y-(usb_w+0.6)/2+fit, usb_zc+(usb_hh+0.6)/2+key_gap]) cube([rear_w-usb_plug_recess[2]+0.01, usb_w+0.6-2*fit, H-(usb_zc+(usb_hh+0.6)/2+key_gap)+0.02]);
             // clamp tubes onto the two mounting-hole copper rings (over the base pins)
-            for (y=rp_hole_y) translate([rp_x0+rp_hole_dx, y, rp_top-preload])
-                difference() { cylinder(d=4.2, h=HL-rp_top+preload+0.01); translate([0,0,-1]) cylinder(d=2.6, h=2.6); }
+            for (y=rp_hole_y) translate([rp_x0+rp_hole_dx, y, rp_top+0.1])   // v4.3: 0.1 mm clear instead of 0.15 preload (USB end must not lift the lid)
+                difference() { cylinder(d=4.2, h=HL-rp_top-0.1+0.01); translate([0,0,-1]) cylinder(d=2.6, h=2.6); }
             // far-end clamp 1: pad on top of the Qwiic connector (presses the board onto the Super Mini)
             translate([rp_x0+jst_dx[0]+1.0, jst_y[0]+0.6, rp_top+jst_h-preload+clamp_trim])
                 cube([jst_dx[1]-jst_dx[0]-2.0, 2.3, HL-(rp_top+jst_h)+preload-clamp_trim+0.01]);
@@ -241,7 +249,7 @@ module lid() {
             translate([rp_x0+33.9, (out_plus_y+out_gnd_y)/2-0.6, press_top-preload+clamp_trim])
                 cube([1.6, 1.6, HL-press_top+preload-clamp_trim+0.01]);
             // light pad on the USB-C shell (0.1 mm gap)
-            translate([rp_x0+1.0, usb_y-2.5, rp_bot+usb_zhi+0.1]) cube([3.5, 5.0, HL-(rp_bot+usb_zhi+0.1)+0.01]);
+            translate([rp_x0+1.0, usb_y-2.5, rp_bot+usb_zhi+usb_pad_gap]) cube([3.5, 5.0, HL-(rp_bot+usb_zhi+usb_pad_gap)+0.01]);
             if (has_oled) oled_holder();
             // XT30 hold-down rib
             translate([xt_x0+0.5, -(xt_w/2-0.8), Z0+xt_zc+xt_h/2+0.15-preload])
@@ -260,8 +268,7 @@ module lid() {
             translate([0,0,0]) linear_extrude(0.01) square([oled_active[0]+1.2, oled_active[1]+1.2], center=true);
             translate([0,0,lid_t+0.02]) linear_extrude(0.01) square([oled_active[0]+1.2+1.6, oled_active[1]+1.2+1.6], center=true);
         }
-        translate([rp_x0+25, -8.4, HL+lid_t-0.4]) linear_extrude(0.5)
-            text("TinyBench", size=3.2, halign="center", valign="center", font="Liberation Sans:style=Bold");
+        translate([rp_x0+25, -9.6, HL+lid_t-label_depth]) label("TinyBench", 4.0);
         translate([L-4.0, xt_w/2-1.5, HL+lid_t-0.4]) linear_extrude(0.5) text("+", size=3, halign="center", valign="center");
         translate([L-4.0, -(xt_w/2-1.5), HL+lid_t-0.4]) linear_extrude(0.5) text("-", size=3, halign="center", valign="center");
     }
