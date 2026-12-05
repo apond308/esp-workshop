@@ -98,9 +98,7 @@ corner_r= 2.5;
 fit     = 0.15;
 lip_d   = 1.6;
 preload = 0.15;
-usb_pad_gap = 0.6; // v4.3: lid pad over the USB-C shell. Was 0.1; on Andrew's v4.2 print the USB end sat ~0.3-0.5 mm
-                   // high and the lid would not close there, so the pad and the U-slot key now stay well clear.
-key_gap  = 0.5;    // v4.3: extra gap between the lid's U-slot key and the top of the USB-C opening
+key_gap  = 0.8;    // v4.4 (0.5 in v4.3): extra gap between the lid's U-slot key and the top of the USB-C opening
 clamp_trim = 1.0; // v4.1: far-end lid clamps shortened. Printed v4 with the boards taped in sat ~1-1.5 mm higher
                   // than designed (foam tape/Super Mini stack), so the clamps held the lid open. Tune to your tape.
 fil_d   = 1.75;
@@ -235,6 +233,9 @@ module lid() {
                 // v4: notch over the XT30 end. In v3 the front band of this lip landed on the XT30 cradle
                 // cheeks (top 0.2 mm above the lip's underside) and on the XT30 itself, so the lid could not seat at that end.
                 translate([xt_x0, -(xt_w/2+0.15+1.2+0.4), H-lip_d-1]) cube([xi1, xt_w+0.3+2.4+0.8, lip_d+1]);
+                // v4.4: notch over the USB-C end too. The rim's rear band crossed right over the USB-C shell, which sticks
+                // out past the board edge, with only ~0.3 mm to spare; on Andrew's print the shell sat higher and held the lid up.
+                translate([-1, usb_y-(usb_w/2+0.6), H-lip_d-1]) cube([rear_w+fit+1.2+1.01, usb_w+1.2, lip_d+1]);
             }
             // v4: key that drops into the open top of the USB-C U-slot (replaces the old rear tongue).
             // It closes the top of the USB-C opening, behind the plug recess, with fit side clearance.
@@ -248,8 +249,7 @@ module lid() {
             // far-end clamp 2: finger between the output pads (or on the terminal body)
             translate([rp_x0+33.9, (out_plus_y+out_gnd_y)/2-0.6, press_top-preload+clamp_trim])
                 cube([1.6, 1.6, HL-press_top+preload-clamp_trim+0.01]);
-            // light pad on the USB-C shell (0.1 mm gap)
-            translate([rp_x0+1.0, usb_y-2.5, rp_bot+usb_zhi+usb_pad_gap]) cube([3.5, 5.0, HL-(rp_bot+usb_zhi+usb_pad_gap)+0.01]);
+            // v4.4: the light pad over the USB-C shell is gone (with v4.3's 0.6 mm gap it held nothing down).
             if (has_oled) oled_holder();
             // XT30 hold-down rib
             translate([xt_x0+0.5, -(xt_w/2-0.8), Z0+xt_zc+xt_h/2+0.15-preload])

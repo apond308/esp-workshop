@@ -75,9 +75,7 @@ corner_r= 2.5;
 fit     = 0.15;   // print clearance for lid lip
 lip_d   = 1.6;    // lid lip depth
 preload = 0.15;   // lid clamp interference on boards
-usb_pad_gap = 0.6; // v4.3: lid pad over the USB-C shell. Was 0.1; on Andrew's v4.2 print the USB end sat ~0.3-0.5 mm
-                   // high and the lid would not close there, so the pad and the U-slot key now stay well clear.
-key_gap  = 0.5;    // v4.3: extra gap between the lid's U-slot key and the top of the USB-C opening
+key_gap  = 0.8;    // v4.4 (0.5 in v4.3): extra gap between the lid's U-slot key and the top of the USB-C opening
 clamp_trim = 1.0; // v4.1: far-end lid clamps shortened. Printed v4 with the boards taped in sat ~1-1.5 mm higher
                   // than designed (foam tape/Super Mini stack), so the clamps held the lid open. Tune to your tape.
 fil_d   = 1.75;   // light pipe = clear PLA/PETG filament
@@ -212,6 +210,9 @@ module lid() {
                 // v4: notch over the XT30 end. In v3 the front band of this lip landed on the XT30 cradle
                 // cheeks (top 0.2 mm above the lip's underside) and on the XT30 itself, so the lid could not seat at that end.
                 translate([xt_x0, -(xt_w/2+0.15+1.2+0.4), H-lip_d-1]) cube([xi1, xt_w+0.3+2.4+0.8, lip_d+1]);
+                // v4.4: notch over the USB-C end too. The rim's rear band crossed right over the USB-C shell, which sticks
+                // out past the board edge, with only ~0.3 mm to spare; on Andrew's print the shell sat higher and held the lid up.
+                translate([-1, 0-(usb_w/2+0.6), H-lip_d-1]) cube([rear_w+fit+1.2+1.01, usb_w+1.2, lip_d+1]);
             }
             // rear tongue into the rear-wall slot
             // v4: key that drops into the open top of the USB-C U-slot (replaces the old rear tongue).
@@ -224,8 +225,7 @@ module lid() {
             for (s=[-1,1])
                 translate([pd_x1-pd_hole_far_dx, s*pd_hole_far_dy, pd_top-preload+clamp_trim])
                     difference() { cylinder(d=3.4, h=H-pd_top+preload-clamp_trim+0.01); translate([0,0,-1]) cylinder(d=1.9, h=2.5); }
-            // light pad resting on the USB-C shell (0.1 mm gap, so it never lifts the lid)
-            translate([pd_x0+1.0, -2.5, pd_top+usb_h+usb_pad_gap]) cube([4.0, 5.0, H-(pd_top+usb_h+usb_pad_gap)+0.01]);
+            // v4.4: the light pad over the USB-C shell is gone (with v4.3's 0.6 mm gap it held nothing down).
             // OLED fence: locates the module PCB under the lid (open at the pin end for the wires)
             if (oled) difference() {
                 translate([oled_x0-0.3-0.8, -(oled_pcb[1]/2+0.3+0.8), H-oled_hang()-0.01]) cube([oled_pcb[0]+0.6+1.6, oled_pcb[1]+0.6+1.6, oled_hang()+0.02]);
