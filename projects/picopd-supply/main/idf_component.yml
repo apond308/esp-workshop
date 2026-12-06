@@ -16,3 +16,4 @@ dependencies:
   #   public: true
   espressif/mdns: ^1
   espressif/mqtt: ^1  # Home Assistant integration (moved out of ESP-IDF in v6)
+  espressif/led_strip: ^3

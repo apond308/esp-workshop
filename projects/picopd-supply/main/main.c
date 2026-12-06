@@ -18,39 +18,79 @@
 #include "mqtt_ha.h"
 #include "settings.h"
 #include "variant.h"
+#if CONFIG_SUPPLY_LED_RGB
+#include "led_strip.h"
+#endif
 #include "supply.h"
 
 static const char *TAG = "main";
 
 #define PIN_SDA GPIO_NUM_4  // -> PicoPD pin 1 (GP0 / SDA0)
 #define PIN_SCL GPIO_NUM_3  // -> PicoPD pin 2 (GP1 / SCL0)
-#define PIN_LED GPIO_NUM_8  // onboard LED, active-high (single colour on this board)
+#define PIN_LED GPIO_NUM_8  // SuperMini Plus: WS2812 RGB LED data in (the plain blue LED shares this pin)
 
-// Status LED, 50 ms steps. The board has one plain LED, not the RGB the plan assumed, so states are blink patterns:
-//   output on: solid | output off: short blip every 3 s | tripped: fast blink (4 Hz)
-//   hotspot mode: slow blink (1 Hz) | no AP33772S: double blip every 2 s | OTA update: very fast flicker
+typedef struct { uint8_t r, g, b; } rgb_t;
+static const rgb_t OFF = {0, 0, 0}, GREEN = {0, 40, 0}, RED = {60, 0, 0}, BLUE = {0, 0, 50},
+                   PURPLE = {35, 0, 45}, CYAN = {0, 35, 35}, WHITE = {20, 20, 20};
+
+#if CONFIG_SUPPLY_LED_RGB
+static led_strip_handle_t s_strip;
+
+static void led_init(void)
+{
+    const led_strip_config_t cfg = {
+        .strip_gpio_num = PIN_LED,
+        .max_leds = 1,
+        .led_model = LED_MODEL_WS2812,
+        .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB,
+    };
+    const led_strip_rmt_config_t rmt = {.clk_src = RMT_CLK_SRC_DEFAULT, .resolution_hz = 10 * 1000 * 1000};
+    ESP_ERROR_CHECK(led_strip_new_rmt_device(&cfg, &rmt, &s_strip));
+    led_strip_clear(s_strip);
+}
+
+static void led_show(rgb_t c)
+{
+    static rgb_t last = {1, 1, 1};
+    if (c.r == last.r && c.g == last.g && c.b == last.b) return;  // only send on change
+    last = c;
+    led_strip_set_pixel(s_strip, 0, c.r, c.g, c.b);
+    led_strip_refresh(s_strip);
+}
+#else
+static void led_init(void)
+{
+    gpio_config_t led = {.pin_bit_mask = 1ULL << PIN_LED, .mode = GPIO_MODE_OUTPUT};
+    ESP_ERROR_CHECK(gpio_config(&led));
+}
+static void led_show(rgb_t c) { gpio_set_level(PIN_LED, c.r || c.g || c.b); }  // single-colour LED, active-high
+#endif
+
+// Status LED, 50 ms steps. Colour says what, pattern says how (the same patterns work on a plain LED):
+//   output on: solid green | output off: short white blip every 3 s | tripped: red, 4 Hz blink
+//   hotspot mode: blue, 1 Hz blink | no AP33772S: purple double blip every 2 s | OTA update: cyan flicker
 static void led_task(void *arg)
 {
     uint32_t t = 0;
     while (true) {
         supply_state_t s;
         supply_get(&s);
-        bool on;
+        rgb_t c = OFF;
         if (net_ota_running()) {
-            on = (t % 2) == 0;
+            if ((t % 2) == 0) c = CYAN;
         } else if (s.trip != TRIP_NONE && !s.output_on) {
-            on = (t % 5) < 2;
+            if ((t % 5) < 2) c = RED;
         } else if (s.output_on) {
-            on = true;
+            c = GREEN;
         } else if (!s.chip_ok) {
             uint32_t p = t % 40;
-            on = p == 0 || p == 4;
+            if (p == 0 || p == 4) c = PURPLE;
         } else if (net_mode() == NET_HOTSPOT) {
-            on = (t % 20) < 10;
-        } else {
-            on = (t % 60) == 0;
+            if ((t % 20) < 10) c = BLUE;
+        } else if ((t % 60) == 0) {
+            c = WHITE;
         }
-        gpio_set_level(PIN_LED, on);
+        led_show(c);
         t++;
         vTaskDelay(pdMS_TO_TICKS(50));
     }
@@ -98,8 +138,7 @@ void app_main(void)
     ESP_LOGI(TAG, "%s %s [%s] (IDF %s), built %s %s, reset reason %d", app->project_name, app->version, VARIANT_NAME, app->idf_ver,
              app->date, app->time, (int)esp_reset_reason());
 
-    gpio_config_t led = {.pin_bit_mask = 1ULL << PIN_LED, .mode = GPIO_MODE_OUTPUT};
-    ESP_ERROR_CHECK(gpio_config(&led));
+    led_init();
     xTaskCreate(led_task, "led", 2048, NULL, 3, NULL);
 
     esp_err_t err = nvs_flash_init();

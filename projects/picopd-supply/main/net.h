@@ -11,7 +11,7 @@ typedef enum { NET_CONNECTING = 0, NET_STATION, NET_HOTSPOT } net_mode_t;
 
 // Joins the saved home Wi-Fi (settings.h); after 15 s without an IP, or with none saved, it starts its own
 // hotspot instead.
-// Also starts mDNS (picopd.local) and the web server. Blocks until one of the two is up.
+// Also starts mDNS (tinybench.local) and the web server. Blocks until one of the two is up.
 void net_start(void);
 net_mode_t net_mode(void);
 bool net_ota_running(void);

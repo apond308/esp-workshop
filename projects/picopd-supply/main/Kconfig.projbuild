@@ -32,6 +32,14 @@ menu "Supply build variant"
             with no login prompt. On: the Settings page offers a device password (HTTP Basic auth, any user name);
             leaving it empty still means no password.
 
+    config SUPPLY_LED_RGB
+        bool "Status on the board's WS2812 RGB LED (GPIO8)"
+        default y
+        help
+            The ESP32-C3 SuperMini Plus has a WS2812 RGB LED on GPIO8 (its plain blue LED shares the pin).
+            Turn this off for a plain SuperMini with only a single-colour LED on GPIO8: the same blink
+            patterns then show on that LED.
+
     config SUPPLY_IMPROV_BLE
         bool "Improv Wi-Fi setup over Bluetooth LE"
         default y
@@ -53,7 +61,6 @@ menu "Supply build variant"
 
     config SUPPLY_HOSTNAME
         string "mDNS host name (<name>.local)"
-        default "rotopd" if SUPPLY_BOARD_ROTOPD_PRO
-        default "picopd"
+        default "tinybench"
 
 endmenu

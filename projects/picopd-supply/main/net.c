@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Wi-Fi (home network, else its own hotspot), mDNS (picopd.local), the web page, JSON API and OTA upload.
+// Wi-Fi (home network, else its own hotspot), mDNS (tinybench.local), the web page, JSON API and OTA upload.
 // The page and API are open by default. With CONFIG_SUPPLY_WEB_PASSWORD on and a device password saved,
 // every page and API call needs it (HTTP Basic auth, any user name).
 #include "net.h"
