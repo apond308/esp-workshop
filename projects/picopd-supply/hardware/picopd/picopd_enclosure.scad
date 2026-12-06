@@ -114,6 +114,16 @@ module shell_outer() {                 // outer body with a 0.4 mm anti-elephant
         translate([0, 0, 0.4]) rrect(L, W, corner_r, H-0.4);
     }
 }
+// v4.5: the XT30 opening follows the connector face (rectangle with two 45 deg chamfered corners at one end)
+// instead of a plain rounded rectangle, so there is no visible gap around it.
+rib_trim        = 0.6;  // v4.5: lid XT30 hold-down rib shortened by this much
+xt_chamfer      = 1.5;  // [MEASURE] chamfer leg on the XT30U-F face corners
+xt_chamfer_side = 1;    // +1 = chamfered end toward +Y (as Andrew fitted it in v4.4), -1 = toward -Y
+module xt30_profile(c) {  // 2D, already in the rotate([0,90,0]) frame: x = -Z, y = Y; c = clearance per side
+    w = xt_w + 2*c;  h = xt_h + 2*c;  k = xt_chamfer + 0.41*c;
+    pts = [[-w/2,-h/2],[w/2-k,-h/2],[w/2,-h/2+k],[w/2,h/2-k],[w/2-k,h/2],[-w/2,h/2]];   // (y, z)
+    polygon([for (p = pts) [-p[1], xt_chamfer_side*p[0]]]);
+}
 module slot(len, wid) { hull() for (s=[-1,1]) translate([s*(len-wid)/2, 0]) circle(d=wid); }
 
 // ---------------- BASE ----------------
@@ -162,7 +172,7 @@ module base() {
         translate([-0.01, -usb_plug_recess[0]/2, Z0+pd_z+pd_t+usb_h/2]) cube([usb_plug_recess[2]+0.01, usb_plug_recess[0], H]);
         // XT30 opening in front wall
         translate([xt_x0-0.01, 0, Z0+xt_zc]) rotate([0,90,0])
-            linear_extrude(L) offset(r=0.6) square([xt_h+0.3-1.2, xt_w+0.3-1.2], center=true);
+            linear_extrude(L) xt30_profile(0.15);
         // light pipe: open channel in the rib + hole through side wall and lip
         pipe_mirror() translate([led_x, led_y_world()-1.0, fil_z]) rotate([-90,0,0]) cylinder(d=fil_d+0.15, h=W);
         pipe_mirror() translate([led_x-(fil_d+0.15)/2, led_y_world()-1.0, fil_z]) cube([fil_d+0.15, Wi/2-led_y_world()+1, 3]);
@@ -233,8 +243,9 @@ module lid() {
                 translate([oled_x0-2, -(oled_pcb[1]/2-1.0), H-oled_hang()-1]) cube([3, oled_pcb[1]-2.0, oled_hang()+2]);
             }
             // XT30 hold-down rib
-            translate([xt_x0+0.5, -(xt_w/2-0.8), Z0+xt_zc+xt_h/2+0.15-preload])
-                cube([xt_in-0.5-fit, xt_w-1.6, H-(Z0+xt_zc+xt_h/2+0.15)+preload+0.01]);
+            // v4.5: 0.6 mm shorter (rib_trim). On Andrew's v4.4 print it held the lid ~0.5 mm open at the XT30 end.
+            translate([xt_x0+0.5, -(xt_w/2-0.8), Z0+xt_zc+xt_h/2+0.15-preload+rib_trim])
+                cube([xt_in-0.5-fit, xt_w-1.6, H-(Z0+xt_zc+xt_h/2+0.15)+preload-rib_trim+0.01]);
         }
         // counterbored M2 clearance holes
         for (s=[-1,1]) translate([boss_x, s*boss_y, 0]) {
