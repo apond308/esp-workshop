@@ -13,7 +13,7 @@ still unverified on the Plus: confirm it before relying on it.
 | BOOT button | GPIO9 (hold while tapping RESET to enter download mode) | |
 | Exposed GPIOs | 0–10, 20, 21 (flash pins 12–17 not broken out) | |
 | Antenna | "Plus" variants advertise an improved antenna over the plain SuperMini, whose Wi-Fi was notoriously weak | |
-| RGB / second LED | None seen: the only LED observed was the GPIO8 one | |
+| RGB LED | **WS2812 on GPIO8**, sharing the pin with the plain blue LED. Drive it with `espressif/led_strip` (RMT); a plain GPIO high lights only the blue LED. Some boards may lack it | ✅ 2026-12-06, picopd-supply 0.2.2 colours seen by Andrew | |
 
 ## Known SuperMini-family quirks (from community reports; check whether they apply to the Plus)
 - Weak or unstable Wi-Fi on the plain SuperMini. A common workaround is lowering TX power

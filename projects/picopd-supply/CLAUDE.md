@@ -22,7 +22,7 @@ the project's `picopd-enclosure/v3` and `rotopd-enclosure` on 2026-12-04).
 | G | PicoPD pin 3 (GND) | |
 | GPIO4 | PicoPD pin 1 (GP0 / SDA0) | I2C SDA, 100 kHz. PicoPD has pull-ups; internal pull-ups also on |
 | GPIO3 | PicoPD pin 2 (GP1 / SCL0) | I2C SCL |
-| GPIO8 | Onboard LED | Single colour, active-high, **not RGB** (the plan assumed RGB) |
+| GPIO8 | Onboard WS2812 RGB LED (+ plain blue LED on the same pin) | Status colours via `espressif/led_strip` since 0.2.2 (verified 2026-12-06) |
 | 3.3, GPIO1, 2, 9 | — | Unconnected |
 
 I2C devices: AP33772S at **0x52**. The scan also finds something at **0x70**, origin unknown (not in the plan; the
@@ -135,3 +135,5 @@ firmware files), `hardware/`, `docs/`, `flasher/`; no CLAUDE.md. Browser flasher
 (GitHub Actions builds `picopd` + `picopd-oled` in the `espressif/idf:v6.0.3` image; a `v*` tag makes a release with
 binaries, STLs and `rp2040_sleep.uf2`). Changes made here must be copied over by hand (paths differ); the public repo
 is now the place to publish from. Never name the repo or product after CentyLab, PicoPD or RotoPD.
+- 2026-12-06: **v0.2.2** (OTA from the tinybench repo): mDNS name `tinybench` (http://tinybench.local), status on the RGB LED
+  (green on, white blip off, red trip, blue hotspot, purple no chip, cyan OTA). Andrew confirmed both. Case v4.5 synced.
