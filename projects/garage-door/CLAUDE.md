@@ -7,7 +7,7 @@ to Apple Home.
 
 **This project is ESPHome, not ESP-IDF.** `tools/esp.py build/flash` don't apply here (and CI skips it, since there's
 no `CMakeLists.txt`). Use the project's own ESPHome venv (commands below). Design reference: the older, never-flashed
-`C:\Users\apond\projects\garage-door` (same design, retired in favour of this folder).
+`C:\Users\apond\projects\_archive\garage-door` (same design, archived 2026-12-10).
 
 This is a **real physical door**. The rules below come before convenience.
 
@@ -76,8 +76,8 @@ The first compile downloads ESPHome's own toolchain (several GB, several minutes
   auto-adopted ESPHome entry "Garage Door". Device renamed "Garage", so the entity is **`cover.garage_door`**
   ("Garage Door"). Automation `garage_door_webhook` (local-only webhook, `cover.toggle`) now targets it. The old MQTT
   device "ESP32 Garage" (`cover.esp32_garage_garage_door`, auto-close switch) was deleted. New HomeKit entry
-  **"HASS Bridge 9R:21067"**, accessory mode, only `cover.garage_door`. The old `garage_camera` package automations
-  still point at the deleted cover: the Pi camera is retired, so they were left as they are.
-  **Next:** Andrew pairs the bridge in Apple Home (code in HA notifications) and removes the old HomeKit accessory.
-  Then the logger goes to INFO.
+  **"HASS Bridge 9R:21067"**, accessory mode, only `cover.garage_door`; Andrew paired it in Apple Home and removed the
+  old accessory. The Pi camera's HA package was removed the same day (camera retired). Pilot Flow task
+  "Reprogram garage door opener" completed. **Piece 1 is done.**
+- Optional tidy-up: logger DEBUG -> INFO (one OTA).
 - Next piece (separate project): guest access service in `~/wsl-homelab`.
