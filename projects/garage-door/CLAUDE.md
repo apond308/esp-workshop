@@ -14,7 +14,7 @@ This is a **real physical door**. The rules below come before convenience.
 ## Files
 - `garage-door.yaml`: the whole firmware. Pins are in the `substitutions:` block at the top. The safety design is
   documented at the top of the file: read it before changing anything.
-- `bootstrap.yaml`: one-time USB firmware for the garage board: Wi-Fi + OTA + API, **no GPIO configured**, so it
+- `bootstrap.yaml`: one-time USB firmware for the garage board: Wi-Fi + OTA + API + a read-only reed probe, **no outputs**, so it
   can't pulse the relay even before the pins are confirmed. Same device name and keys, so `garage-door.yaml` then goes on
   over Wi-Fi.
 - `secrets.yaml`: gitignored (Wi-Fi, API key (also used for OTA), fallback AP password). Never print, log or commit it.
@@ -67,10 +67,17 @@ The first compile downloads ESPHome's own toolchain (several GB, several minutes
    that goes through HA. Don't add web_server/HTTP control here for it.
 
 ## Status
-- 2026-12-10: project created from the old `garage-door` design, simplified (raw press button removed, cooldown
-  guard on open/close, pins as substitutions, OTA via API key). `bootstrap.yaml` added for the first USB flash.
-  Both compile (2026-12-10). **Not flashed.**
-  **Waiting on:** the existing garage board's pins, relay polarity, reed orientation and board model (see
-  `docs/wiring.md`). Then: bench test with the relay disconnected, flash the real board over USB, adopt in HA (enter
-  the `api_key`), add `cover.garage_door` to the HomeKit Bridge and remove the old HomeKit accessory from Apple Home.
+- 2026-12-10: **running in the garage** (10.0.0.46, `garage-door.local`). First flash was the bootstrap firmware, from
+  Andrew's laptop with web.esphome.io. Since then everything goes over Wi-Fi. Pins verified: relay GPIO0 (jumper H,
+  `relay_inverted: "false"`), reed GPIO1 to GND (LOW = closed; watched it change when the door opened). The full
+  `garage-door.yaml` is flashed, and the cover reports the real door state.
+  Relay test passed with Andrew watching: one `close` → cover CLOSING → reed closed after ~12 s → CLOSED.
+  HA side done the same day (with Andrew's OK, through the HA API, using the token in WSL `~/.config/homelab/ha-token`):
+  auto-adopted ESPHome entry "Garage Door". Device renamed "Garage", so the entity is **`cover.garage_door`**
+  ("Garage Door"). Automation `garage_door_webhook` (local-only webhook, `cover.toggle`) now targets it. The old MQTT
+  device "ESP32 Garage" (`cover.esp32_garage_garage_door`, auto-close switch) was deleted. New HomeKit entry
+  **"HASS Bridge 9R:21067"**, accessory mode, only `cover.garage_door`. The old `garage_camera` package automations
+  still point at the deleted cover: the Pi camera is retired, so they were left as they are.
+  **Next:** Andrew pairs the bridge in Apple Home (code in HA notifications) and removes the old HomeKit accessory.
+  Then the logger goes to INFO.
 - Next piece (separate project): guest access service in `~/wsl-homelab`.

@@ -1,5 +1,5 @@
 # BOOTSTRAP firmware for the one-time USB flash of the garage board (it currently runs bare HomeKit firmware).
-# Wi-Fi + OTA + API only. It configures NO GPIO at all, so it can't pulse the relay whatever the pins turn out to be.
+# Wi-Fi + OTA + API, plus a read-only reed probe on GPIO1. No outputs, and the relay pin (GPIO0) isn't touched.
 # After this is on the board, every later update (garage-door.yaml) goes over Wi-Fi:
 #   .venv/Scripts/esphome compile garage-door.yaml
 #   .venv/Scripts/esphome upload garage-door.yaml --device garage-door.local
@@ -14,7 +14,7 @@ esphome:
     then:
       - logger.log:
           level: INFO
-          format: "garage-door: bootstrap ready (no GPIO configured; waiting for OTA)"
+          format: "garage-door: bootstrap ready (relay pin untouched; waiting for OTA)"
 
 esp32:
   variant: esp32c3
@@ -41,6 +41,26 @@ wifi:
     password: !secret ap_password
 
 captive_portal:
+
+# Reed probe (input only, so still safe): GPIO1, the brown wire next to the relay's GPIO0 pad. Pull-up assumes the
+# reed's other leg is on GND, so LOW = magnet near = door closed. Reported raw so we can see which way round it is.
+binary_sensor:
+  - platform: gpio
+    id: reed_raw
+    name: "Reed Raw (GPIO1 low)"
+    pin:
+      number: GPIO1
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on_off: 200ms
+    on_state:
+      - logger.log:
+          level: INFO
+          format: "probe: GPIO1 is %s"
+          args: ['x ? "LOW (reed closed)" : "HIGH (reed open)"']
 
 sensor:
   - platform: wifi_signal

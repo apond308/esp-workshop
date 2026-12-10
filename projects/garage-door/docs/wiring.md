@@ -8,36 +8,24 @@ The garage already has an ESP32-C3 Mini with a relay and a reed switch, running 
 ESPHome). This project reflashes that board with ESPHome and keeps the existing wiring. So the pin map below must
 match the existing board, not the other way round.
 
-**Status: pins not confirmed yet.** `garage-door.yaml` uses placeholders from the old design (reed GPIO3, relay
-GPIO10, relay active-LOW) until Andrew reads them off the existing board/firmware. To change them, edit only the
-`substitutions:` block at the top of the YAML.
+**Pins verified 2026-12-10** (photos from Andrew + a live reed probe over Wi-Fi). To change them, edit only the
+`substitutions:` block at the top of `garage-door.yaml`.
 
-What to find out for the existing board:
-| Question | Why it matters | YAML setting |
-|---|---|---|
-| Which GPIO goes to the relay module's IN? | Pulses the button | `relay_pin` |
-| Does the relay click on when that pin is LOW or HIGH? | Wrong = relay held on (a stuck button press) | `relay_inverted` (`"true"` = on when LOW) |
-| Which GPIO goes to the reed switch, and is the other leg on GND? | Door state | `reed_pin` |
-| Is the reed closed (magnet near) when the door is **closed**? | Wrong = open/closed swapped | `inverted:` on the binary sensor |
-| Exact board model (SuperMini / SuperMini Plus / other)? | LED pin, Wi-Fi quirks | board notes in `docs/boards/` |
-| Relay module type (opto with JD-VCC jumper? 3.3 V or 5 V coil?) | See the opto note below | — |
+| GPIO | Wire | Function | How verified |
+|---|---|---|---|
+| 0 | green | Relay module IN. Module jumper on **H** = relay on when the pin is HIGH (`relay_inverted: "false"`) | wire on the pad marked "0" in the photo; jumper read by Andrew |
+| 1 | brown | Reed switch; other leg on GND. LOW = magnet near = door closed | read LOW with the door closed, went HIGH when Andrew opened it |
+| 5V / GND | red / black | Relay module power | photo |
+| 8 | — | Onboard LED, mirrors the relay | (SuperMini Plus board notes) |
+| 18/19 | — | USB-C | — |
 
-## Pin map (placeholders until confirmed)
-| GPIO | Function | Notes |
-|---|---|---|
-| 3 | Reed switch input | pull-up, LOW = closed |
-| 10 | Relay IN | active-LOW, forced off at boot |
-| 8 | Onboard LED | mirrors the relay (active-HIGH on the SuperMini Plus, verified) |
-| 18/19 | USB | programming/log port: don't touch |
-
-Avoid if possible: GPIO2, 8, 9 (strapping), 12–17 (flash), 20/21 (UART). If the existing board uses one of these for
-the relay, it's probably fine, but tell the agent so it can check the boot behaviour on the bench.
+Board: ESP32-C3 SuperMini (Plus not confirmed), on garage Wi-Fi at 10.0.0.46, about -50 dBm. The relay module is a
+red 1-channel opto board marked "supports high/low level trigger", powered from the SuperMini's 5V.
 
 ## Opto relay modules (if that's what's fitted)
 Blue 1-channel modules with VCC, JD-VCC, GND and IN pins: power **JD-VCC from 5V** and **VCC from 3V3**, with the
 VCC–JD-VCC jumper **removed**. With the jumper on, a 3.3 V "HIGH" can leave the opto LED half on and the relay stuck
-on. Since the existing board already works with HomeKit, its relay wiring is presumably fine. Just confirm which level
-turns it on.
+on. This garage's module is the jumper-selectable type instead, set to H.
 
 ## Relay to opener
 Relay **COM** and **NO** go to the opener's two wall-button terminals, in parallel with the wall button. Never use

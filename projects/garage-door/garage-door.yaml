@@ -11,10 +11,10 @@
 
 substitutions:
   device_name: garage-door
-  # Pins: PLACEHOLDERS from the old design until Andrew gives the existing garage board's pins (see docs/wiring.md).
-  reed_pin: GPIO3
-  relay_pin: GPIO10
-  relay_inverted: "true"   # true = relay turns on when the pin is LOW (typical opto modules)
+  # Pins of the board in the garage, verified 2026-12-10 (see docs/wiring.md).
+  reed_pin: GPIO1          # brown wire; other reed leg on GND. Watched LOW->HIGH as the door opened
+  relay_pin: GPIO0         # green wire to the relay module's IN
+  relay_inverted: "false"  # module's trigger jumper is on H: relay turns on when the pin is HIGH
   friendly: Garage Door
   relay_pulse: 500ms        # how long the relay "presses the button"
   relay_cooldown: 2s        # ignore further commands this long after a press
@@ -83,7 +83,7 @@ binary_sensor:
           args: ['x ? "CLOSED" : "NOT CLOSED"']
 
 switch:
-  # Relay module IN pin. Opto-isolated 5 V modules are active-LOW, hence inverted (pin HIGH = relay off).
+  # Relay module IN pin. This module's jumper is on H (high-level trigger): pin HIGH = relay on, LOW = off.
   # internal + ALWAYS_OFF: never exposed to HA/HomeKit, never restored "on" after a reboot.
   - platform: gpio
     id: relay

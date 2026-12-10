@@ -74,7 +74,7 @@ async def main() -> int:
         await asyncio.sleep(3 if a.cmd == "state" else a.seconds)
     else:
         key = next(e.key for e in entities if type(e).__name__ == "CoverInfo")
-        cli.cover_command(key, command=aioesphomeapi.CoverCommand.OPEN if a.cmd == "open" else aioesphomeapi.CoverCommand.CLOSE)
+        cli.cover_command(key, position=1.0 if a.cmd == "open" else 0.0)   # 1.0 = open, 0.0 = closed
         print(f"sent: {a.cmd}")
         await asyncio.sleep(1)
     await cli.disconnect()
