@@ -5,6 +5,8 @@ the board is plugged into whichever machine you're on, and the commands are iden
 
 - `templates/`: starting points. Each is a complete ESP-IDF project with debug-friendly config.
 - `projects/<name>/`: one folder per firmware project. Each has its own `CLAUDE.md` (goal, board, pin map, status).
+  Most are ESP-IDF. A few are **ESPHome** (e.g. `projects/garage-door`): they have no `CMakeLists.txt`, CI skips
+  them, and `esp.py build/flash` don't apply. Use the commands in that project's `CLAUDE.md` (its own ESPHome venv).
 - `tools/esp.py`: **the only entry point you need.** It loads the pinned ESP-IDF itself (version in `.idf-version`).
 - `docs/`: shared knowledge. Chip notes, `boards/<board>.md` (one per physical board model; verified pinout and
   quirks), and `lessons.md`, which is the workshop's long-term memory.

@@ -8,6 +8,11 @@ Format: `- **YYYY-MM-DD, <topic>** (<board/project>): symptom → cause → fix.
 
 ---
 
+- **2026-12-10, ESPHome OTA: use `encryption: {}`, not `password:`** (garage-door, ESPHome 2026.10.2): `esphome config`
+  warns that `ota: password` "wastes significant flash and RAM". In this version a bare `encryption: {}` in the
+  `ota: - platform: esphome` block inherits the `api: encryption: key`, so OTA needs no separate password. Older
+  ESPHome projects (jarvis-desk, the old garage-door) still use the password form.
+
 - **2026-11-10, Windows: OpenOCD `LIBUSB_ERROR_NOT_FOUND` on the C3's built-in JTAG** (SuperMini Plus, IDF v6.0.3):
   flashing, serial and core dumps worked, but `esp.py gdb` failed with `libusb_open() failed with LIBUSB_ERROR_NOT_FOUND`.
   Cause: Windows auto-bound its generic `winusb.inf` to the JTAG interface (`MI_02`) with no DeviceInterfaceGUID, so

@@ -1,0 +1,6 @@
+# Secrets: never commit. secrets.example.yaml is the template.
+secrets.yaml
+
+# Local ESPHome venv and build output
+.venv/
+.esphome/
