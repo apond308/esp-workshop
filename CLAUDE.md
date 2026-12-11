@@ -63,6 +63,9 @@ Exit codes for `monitor`/`flash`: 0 ok, 2 no board / ambiguous port, 3 `--until`
 - Avoid strapping pins (GPIO2, 8, 9) and the USB pins (GPIO18/19) unless the pin map says it's deliberate.
 - If several boards are attached, always pass `--port`.
 - Secrets (Wi-Fi passwords, API keys) go in a gitignored `main/secrets.h`. Commit a `secrets.example.h`. Never commit real values.
+  ESPHome projects: shared values (Wi-Fi, etc.) live once in `C:\Users\apond\.config\homelab\esphome-secrets.yaml`; the
+  project's gitignored `secrets.yaml` pulls it in with `<<: !include` and adds only its own device keys.
+- Never print a secret value, whatever its length: mask every value, and check a file isn't a bare token before printing it.
 
 ## When the board misbehaves
 - **No port:** check for a charge-only cable or a different USB port, then `esp.py ports`.
