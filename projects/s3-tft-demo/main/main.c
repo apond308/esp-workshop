@@ -57,7 +57,7 @@ void app_main(void)
         .hres = LCD_W, .vres = LCD_H,
         .monochrome = false,
         .color_format = LV_COLOR_FORMAT_RGB565,
-        .rotation = {.swap_xy = false, .mirror_x = false, .mirror_y = false},  // orientation already set in board_display_init
+        .rotation = {.swap_xy = true, .mirror_x = false, .mirror_y = true},  // landscape; the port applies this to the panel (it overrides board_display_init)
         .flags = {.buff_dma = true, .swap_bytes = true},
     };
     lv_display_t *disp = lvgl_port_add_disp(&dcfg);

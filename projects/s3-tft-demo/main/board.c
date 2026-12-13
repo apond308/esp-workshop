@@ -63,6 +63,17 @@ esp_err_t board_display_init(esp_lcd_panel_io_handle_t *io, esp_lcd_panel_handle
     ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(*io, &pc, panel));
     ESP_ERROR_CHECK(esp_lcd_panel_reset(*panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(*panel));
+    // The esp_lcd ST7789 init leaves the panel's voltage/gamma at defaults, which turns near-black into blue on this IPS
+    // glass. Send the usual Adafruit / TFT_eSPI ST7789 135x240 settings (the seller's firmware uses these).
+    static const struct { uint8_t cmd; uint8_t n; uint8_t d[14]; } tune[] = {
+        {0xB7, 1, {0x75}},
+        {0xBB, 1, {0x28}},
+        {0xC3, 1, {0x1F}},
+        {0xE0, 14, {0xD0, 0x08, 0x11, 0x08, 0x0C, 0x15, 0x39, 0x33, 0x50, 0x36, 0x13, 0x14, 0x29, 0x2D}},
+        {0xE1, 14, {0xD0, 0x08, 0x10, 0x08, 0x06, 0x06, 0x39, 0x44, 0x51, 0x0B, 0x16, 0x14, 0x2F, 0x31}},
+    };
+    for (size_t i = 0; i < sizeof(tune) / sizeof(tune[0]); i++)
+        ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(*io, tune[i].cmd, tune[i].d, tune[i].n));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(*panel, true));      // IPS ST7789 panels need inversion
     ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(*panel, true));           // landscape, USB on the right-hand end
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(*panel, false, true));

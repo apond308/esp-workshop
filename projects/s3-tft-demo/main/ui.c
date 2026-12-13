@@ -1,6 +1,7 @@
 // UI: four pages on a 240x135 screen. BOOT short press = next page, long press = backlight level.
 #include "ui.h"
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include "board.h"
 #include "esp_heap_caps.h"
@@ -42,6 +43,17 @@ static lv_obj_t *m_box, *m_bubble, *m_acc, *m_gyr, *m_misc, *m_shake;
 static lv_obj_t *y_lbl;
 static lv_obj_t *w_ssid[WIFI_MAX_RESULTS], *w_rssi[WIFI_MAX_RESULTS], *w_stat;
 
+// LVGL's own printf has no float / 64-bit support, so format with libc and hand LVGL the finished string.
+static void set_fmt(lv_obj_t *l, const char *fmt, ...)
+{
+    char b[160];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof(b), fmt, ap);
+    va_end(ap);
+    lv_label_set_text(l, b);
+}
+
 static lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *f, lv_color_t col, int x, int y)
 {
     lv_obj_t *l = lv_label_create(parent);
@@ -70,9 +82,7 @@ static void show_page(int n)
         else lv_obj_add_flag(s_page[i], LV_OBJ_FLAG_HIDDEN);
     }
     lv_label_set_text(s_title, TITLES[s_cur]);
-    char d[64] = "";
-    for (int i = 0; i < PG_COUNT; i++) strcat(d, i == s_cur ? LV_SYMBOL_BULLET " " : "- ");
-    lv_label_set_text(s_dots, d);
+    set_fmt(s_dots, "%d/%d", s_cur + 1, PG_COUNT);
     wifi_scan_set_active(s_cur == PG_WIFI);
 }
 
@@ -82,9 +92,9 @@ static uint16_t clampf(float v, float lo, float hi) { return v < lo ? lo : (v > 
 static void upd_env(const sensor_data_t *s)
 {
     if (!s->bmp_ok) { lv_label_set_text(e_temp, "no BMP280"); return; }
-    lv_label_set_text_fmt(e_temp, "%.1f" "\xC2\xB0" "C", s->temp_c);
-    lv_label_set_text_fmt(e_press, "%.1f hPa", s->press_hpa);
-    lv_label_set_text_fmt(e_alt, "~%.0f m  (%.1f" "\xC2\xB0" "F)", s->alt_m, s->temp_c * 9 / 5 + 32);
+    set_fmt(e_temp, "%.1f" "\xC2\xB0" "C", s->temp_c);
+    set_fmt(e_press, "%.1f hPa", s->press_hpa);
+    set_fmt(e_alt, "~%.0f m  (%.1f" "\xC2\xB0" "F)", s->alt_m, s->temp_c * 9 / 5 + 32);
 }
 
 static void env_chart_push(const sensor_data_t *s)
@@ -106,10 +116,10 @@ static void upd_motion(const sensor_data_t *s)
     // bubble: the screen's X/Y axes depend on the mounting; sign chosen so the bubble rolls "uphill" like a spirit level
     float bx = clampf(-s->ay, -1, 1), by = clampf(-s->ax, -1, 1);
     lv_obj_set_pos(m_bubble, 50 + (int)(bx * 38) - 9, 50 + (int)(by * 38) - 9);
-    lv_label_set_text_fmt(m_acc, "Accel g\nX %+.2f\nY %+.2f\nZ %+.2f", s->ax, s->ay, s->az);
-    lv_label_set_text_fmt(m_gyr, "Gyro \xC2\xB0/s\n%+.0f\n%+.0f\n%+.0f", s->gx, s->gy, s->gz);
-    lv_label_set_text_fmt(m_misc, "IMU %.1f" "\xC2\xB0" "C", s->imu_temp_c);
-    lv_label_set_text_fmt(m_shake, "shakes: %lu", (unsigned long)s->shake_count);
+    set_fmt(m_acc, "Accel g\nX %+.2f\nY %+.2f\nZ %+.2f", s->ax, s->ay, s->az);
+    set_fmt(m_gyr, "Gyro \xC2\xB0/s\n%+.0f\n%+.0f\n%+.0f", s->gx, s->gy, s->gz);
+    set_fmt(m_misc, "IMU %.1f" "\xC2\xB0" "C", s->imu_temp_c);
+    set_fmt(m_shake, "shakes: %lu", (unsigned long)s->shake_count);
 }
 
 static void upd_sys(void)
@@ -117,15 +127,15 @@ static void upd_sys(void)
     esp_chip_info_t ci; esp_chip_info(&ci);
     uint32_t flash = 0; esp_flash_get_size(NULL, &flash);
     float t = 0; if (s_tsens) temperature_sensor_get_celsius(s_tsens, &t);
-    size_t ps_t = heap_caps_get_total_size(MALLOC_CAP_SPIRAM), ps_f = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-    lv_label_set_text_fmt(y_lbl,
-        "ESP32-S3 rev v%d.%d, %d cores @ 240 MHz\n"
-        "Flash %lu MB   PSRAM %u/%u KB free\n"
-        "Heap %u KB free (min %u KB)\n"
-        "Die temp %.0f\xC2\xB0" "C   Up %llu s\n"
-        "Backlight %d%%   CPU idle ok",
+    size_t ps_f = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    set_fmt(y_lbl,
+        "rev v%d.%d, %d cores, 240 MHz\n"
+        "Flash %lu MB   PSRAM %u KB free\n"
+        "Heap %u KB free (min %u)\n"
+        "Die %.0f\xC2\xB0" "C   Up %llu s\n"
+        "Backlight %d%%",
         ci.revision / 100, ci.revision % 100, ci.cores, (unsigned long)(flash >> 20),
-        (unsigned)(ps_f >> 10), (unsigned)(ps_t >> 10),
+        (unsigned)(ps_f >> 10),
         (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >> 10),
         (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) >> 10),
         t, (unsigned long long)(esp_timer_get_time() / 1000000), BRIGHT[s_bright_idx]);
@@ -138,8 +148,8 @@ static void upd_wifi(void)
     int n = wifi_scan_get(r, WIFI_MAX_RESULTS, &scanning);
     for (int i = 0; i < WIFI_MAX_RESULTS; i++) {
         if (i < n) {
-            lv_label_set_text_fmt(w_ssid[i], "%s%s", r[i].open ? "" : LV_SYMBOL_EYE_CLOSE " ", r[i].ssid[0] ? r[i].ssid : "(hidden)");
-            lv_label_set_text_fmt(w_rssi[i], "%d", r[i].rssi);
+            set_fmt(w_ssid[i], "%s%s", r[i].open ? LV_SYMBOL_WARNING " " : "", r[i].ssid[0] ? r[i].ssid : "(hidden)");
+            set_fmt(w_rssi[i], "%d", r[i].rssi);
             lv_obj_set_style_text_color(w_rssi[i], r[i].rssi > -60 ? C_GOOD : (r[i].rssi > -75 ? C_WARM : C_BAD), 0);
         } else {
             lv_label_set_text(w_ssid[i], "");
@@ -257,7 +267,7 @@ static void build_wifi(lv_obj_t *p)
         lv_label_set_long_mode(w_ssid[i], LV_LABEL_LONG_DOT);
         w_rssi[i] = mk_label(p, &lv_font_montserrat_14, C_GOOD, 200, 2 + i * 18);
     }
-    w_stat = mk_label(p, &lv_font_montserrat_14, C_MUTED, 8, 2);
+    w_stat = mk_label(p, &lv_font_montserrat_14, C_MUTED, 8, 2 + WIFI_MAX_RESULTS * 18);
 }
 
 void ui_init(lv_display_t *disp)

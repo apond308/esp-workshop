@@ -21,9 +21,13 @@ The ESP32-S3 toolchain is not in the default install: `idf_tools.py install --ta
 and `tools/esp.py` now adds the xtensa dirs to PATH itself.
 
 ## Status
-- Builds clean (1.3 MB of 1.9 MB). Flashed and booting; sensors verified over serial (BMP280 0x77, QMI8658C 0x6B).
-- NOT yet confirmed by eye: display orientation/offset/colours, backlight, NeoPixel colours, button, bubble direction.
-  Orientation knobs: `board_display_init()` (swap_xy / mirror / gap 40,53 / invert / rgb order).
+- **Done (2026-12-13), verified on hardware by Andrew's eye and the serial log**: display (landscape, USB on the right, fills
+  the glass), colours after the gamma tuning, BOOT page switching, NeoPixel per page, sensors (BMP280 0x77, QMI8658C 0x6B),
+  Wi-Fi scan. 1.3 MB of 1.9 MB app partition.
+- Known: BMP280 reads high (self-heating from the ESP32-S3). The green CHG LED blinks while no LiPo is attached: that is
+  hardware (charger chip), not firmware.
+- Ideas if revisited: battery voltage is not exposed on the listing's pinout; Wi-Fi connect + NTP clock page; touch/IMU
+  gestures for page switching.
 
 ## Project-specific notes
 - `main.c` flow: board_init (rails, LEDs, I2C) -> display -> LVGL port -> sensors task -> Wi-Fi scan task -> UI.

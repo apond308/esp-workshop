@@ -28,8 +28,9 @@ images (pinout, TFT_eSPI config, Arduino guide; 2026-12-13) and are unconfirmed.
 ## Observations (2026-12-13)
 - BMP280 reads 45 C shortly after boot with Wi-Fi started: it sits right next to the ESP32-S3 and the regulator, so it
   reads well above room temperature (self-heating). Treat the absolute value as unreliable; trends and pressure are fine.
-- Backlight, display, NeoPixel and button pins are driven by `projects/s3-tft-demo` (not yet visually confirmed; see that
-  project's CLAUDE.md for the status).
+- ✅ 2026-12-13, confirmed by Andrew with `projects/s3-tft-demo`: display (ST7789, landscape: swap_xy, mirror_y, gap 40,53,
+  invert on, needs the gamma tuning in board.c), backlight GPIO45 PWM, NeoPixel GPIO33 (+ power GPIO34), BOOT GPIO0.
+- The green CHG LED blinks rapidly while no LiPo is connected (hardware, not controllable).
 
 ## Cautions
 - TFT_I2C_POWER (GPIO21) gates the display and the I2C bus power on the Adafruit design. If I2C scans find nothing,

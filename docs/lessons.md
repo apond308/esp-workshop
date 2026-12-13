@@ -52,3 +52,20 @@ Format: `- **YYYY-MM-DD, <topic>** (<board/project>): symptom → cause → fix.
 - **2026-11-10, IDF v6 core dump config** (template): `CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF` no longer exists in v6
   (ELF is the only format). It was silently ignored until `esp.py build`'s config check flagged it. Removed it from
   the template.
+
+- **2026-12-13, ESP32-S3 toolchain is not in the default install**: EIM installed only the RISC-V toolchain (for the C3).
+  An S3 project fails at cmake with "xtensa-esp32s3-elf-gcc not found". Fix: `idf_tools.py install --targets esp32s3`
+  (run from PowerShell, not Git Bash: it refuses MSys). `esp.py` now adds any installed xtensa dirs to PATH itself.
+
+- **2026-12-13, esp_lvgl_port overrides the panel orientation**: `lvgl_port_add_disp` re-applies `swap_xy` / `mirror`
+  from its own `rotation` config, undoing any `esp_lcd_panel_swap_xy/mirror` you did earlier. Put the orientation in
+  `lvgl_port_display_cfg_t.rotation` (the gap from `set_gap` is untouched). Symptom: stripes/wrapped image in a small window.
+
+- **2026-12-13, LVGL labels can't print floats**: `lv_label_set_text_fmt("%.1f")` prints a literal `f` (LVGL's printf has no
+  float/64-bit support by default). Format with `vsnprintf` and call `lv_label_set_text`.
+
+- **2026-12-13, ST7789 near-black looks blue with esp_lcd's default init**: send the Adafruit/TFT_eSPI tuning (0xB7 0x75,
+  0xBB 0x28, 0xC3 0x1F, gamma 0xE0/0xE1) after `esp_lcd_panel_init` (see `projects/s3-tft-demo/main/board.c`).
+
+- **2026-12-13, preinstalled firmware on cheap boards**: the seller's Arduino firmware (VID 239A) does not auto-reset into
+  download mode; hold BOOT and tap RST once. After that, any IDF app on native USB lets `esp.py flash` reset it by itself.
