@@ -119,6 +119,23 @@ def activation_script(inst: dict) -> Path:
     raise AssertionError
 
 
+def _add_extra_toolchains(env: dict) -> None:
+    """The activation script only lists the toolchains present when ESP-IDF was installed. Add any other
+    compiler/debugger installed later (e.g. `idf_tools.py install --targets esp32s3` adds xtensa-esp-elf),
+    so the same loader works for every chip."""
+    root = Path(env.get("IDF_TOOLS_PATH", ""))
+    if not root.is_dir():
+        return
+    extra = []
+    for pat in ("xtensa-esp-elf/*/xtensa-esp-elf/bin", "xtensa-esp-elf-gdb/*/xtensa-esp-elf-gdb/bin"):
+        extra += [str(d) for d in sorted(root.glob(pat)) if d.is_dir()]
+    path = env.get("PATH", env.get("Path", ""))
+    add = [d for d in extra if d not in path]
+    if add:
+        env["PATH"] = os.pathsep.join(add + [path])
+        env.pop("Path", None)
+
+
 def idf_env(refresh: bool = False) -> dict:
     version = pinned_version()
     inst = installed_idf(version)
@@ -130,9 +147,11 @@ def idf_env(refresh: bool = False) -> dict:
     if cache.exists() and not refresh:
         c = json.loads(cache.read_text())
         if c.get("stamp") == stamp:
+            _add_extra_toolchains(c["env"])
             return c["env"]
     say(f"loading ESP-IDF {version} environment (cached after the first time)...")
     env = _capture_env(script)
+    _add_extra_toolchains(env)
     STATE.mkdir(exist_ok=True)
     cache.write_text(json.dumps({"stamp": stamp, "env": env}))
     return env
